@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FoodWaste AI — Research Suite</title>
+<meta name="description" content="Consequence-aware AI analysis platform for food waste optimization: live-trained models, WACE sensitivity lab, multi-seed robustness, deployment simulation, Python backend.">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<nav class="site-nav">
+  <a class="brand" href="index.html">FoodWaste <em>AI</em> · Research Suite</a>
+  <div class="links">
+    <a href="index.html" data-page="home">Home</a>
+    <a href="analysis.html" data-page="lab">Analysis Lab</a>
+    <a href="wace-lab.html" data-page="wace">WACE Lab</a>
+    <a href="robustness.html" data-page="robust">Robustness</a>
+    <a href="deploy-sim.html" data-page="deploy">Deployment Sim</a>
+  </div>
+  <span class="nav-status" id="nav-status">…</span>
+</nav>
+
+<section class="hero">
+  <div class="hero-badge"><span></span> UROP Research · Stage 2 · Live-Trained Models</div>
+  <h1>The question isn't <em>"how accurate is the AI?"</em><br>It's <em>"what do its mistakes cost the planet?"</em></h1>
+  <p class="sub">
+    A consequence-aware analysis platform for AI food-waste optimization. Four forecasting models are trained
+    live in your browser the moment any page loads — then judged not by leaderboard accuracy, but by the rupee,
+    carbon, and water cost of their errors, the compute they burn, and how their mistakes compound in deployment.
+    Every number is reproducible (seed 42), statistically tested, and verified across two independent runtimes.
+  </p>
+  <div class="cta-row">
+    <a class="btn btn-primary" href="analysis.html">Open the Analysis Lab →</a>
+    <a class="btn btn-outline" href="wace-lab.html">Play with the WACE Lab</a>
+    <a class="btn btn-outline" href="robustness.html">Stress-test the conclusions</a>
+  </div>
+</section>
+
+<main class="page" style="padding-top:0">
+
+  <div class="grid-4" style="margin-bottom:36px">
+    <div class="stat-tile"><div class="stat-label">Best Model (live-computed)</div><div class="stat-value accent" id="h-best">training…</div><div class="stat-sub" id="h-best-sub">walk-forward CV, 145 out-of-sample days</div></div>
+    <div class="stat-tile warn"><div class="stat-label">WACE — Error Cost</div><div class="stat-value warn" id="h-wace">…</div><div class="stat-sub">₹/day, consequence-priced errors</div></div>
+    <div class="stat-tile"><div class="stat-label">AI vs Free Naive Rule</div><div class="stat-value accent" id="h-justify">…</div><div class="stat-sub">error-cost saved per year by best model</div></div>
+    <div class="stat-tile neutral"><div class="stat-label">Cross-Runtime Proof</div><div class="stat-value" style="color:var(--accent)">365 / 365</div><div class="stat-sub">days identical: JS engine vs Python pipeline</div></div>
+  </div>
+
+  <div class="page-header"><h1 style="font-size:30px">Research <em>instruments</em></h1>
+    <p>Five interactive modules, one shared engine. Everything below computes in your browser; the backend re-runs the full Python pipeline on demand.</p>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:20px">
+    <a class="module-card" href="analysis.html">
+      <div class="m-icon">📊</div>
+      <h3>Analysis Lab</h3>
+      <p>The complete Stage-2 evaluation: walk-forward cross-validation, bootstrap confidence intervals, paired significance tests, cost-annotated confusion matrices, computation cost with measured time &amp; space complexity, carbon payback, closed-loop error propagation, and the final multi-criteria verdict.</p>
+      <span class="m-tag">8 tabs · 11 charts · every required metric</span>
+    </a>
+    <a class="module-card" href="wace-lab.html">
+      <div class="m-icon">⚖️</div>
+      <h3>WACE Sensitivity Lab</h3>
+      <p>The novel metric, made touchable. Drag the real-world cost constants — food price, carbon price, stockout penalty — and watch the model ranking re-order live. Includes an automatic <strong>flip-point solver</strong>: at exactly what stockout cost does the accuracy winner stop being the consequence winner?</p>
+      <span class="m-tag">live re-ranking · flip-point solver · tornado sensitivity</span>
+    </a>
+    <a class="module-card" href="robustness.html">
+      <div class="m-icon">🎲</div>
+      <h3>Multi-Seed Robustness</h3>
+      <p>The question judges always ask: "is seed 42 cherry-picked?" Answer it in front of them — re-run the entire cross-validation across up to 30 different random worlds and watch the winner tally build. Conclusions that survive 30 universes are conclusions.</p>
+      <span class="m-tag">up to 30 seeds · winner tally · MAPE distributions</span>
+    </a>
+  </div>
+  <div class="grid-3" style="margin-bottom:44px">
+    <a class="module-card" href="deploy-sim.html">
+      <div class="m-icon">🍽️</div>
+      <h3>Deployment Simulator</h3>
+      <p>Watch a model actually run a kitchen. Pick the model, prep buffer, and horizon; the simulator replays up to 90 unseen days one by one — cumulative waste racing against the traditional prep rule, with live ₹, CO₂, and unmet-demand counters.</p>
+      <span class="m-tag">animated day-by-day · adjustable buffer · live KPIs</span>
+    </a>
+    <div class="module-card" style="cursor:default">
+      <div class="m-icon">🖥️</div>
+      <h3>Python Backend</h3>
+      <p>This site is served by a zero-dependency Python research server. The widget below re-executes the <em>entire</em> Stage-2 pipeline server-side with any seed you choose and streams back the verdict — proof the results aren't baked into the page.</p>
+      <span class="m-tag" id="backend-tag">checking backend…</span>
+    </div>
+    <div class="module-card" style="cursor:default">
+      <div class="m-icon">📜</div>
+      <h3>Paper-Ready Evidence</h3>
+      <p>The pipeline writes <strong>REPORT.md</strong> (full analysis with every table), <strong>metrics.json</strong> (machine-readable), and <strong>dataset.csv</strong>. Methodology, constants, and limitations are documented — reviewers can rerun everything, anywhere, and get identical numbers.</p>
+      <span class="m-tag"><a href="/api/report" target="_blank" style="color:var(--accent)">view generated report ↗</a></span>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:44px">
+    <div class="card">
+      <div class="card-title">Live Backend — re-run the full pipeline with any seed</div>
+      <div class="narrative" style="margin-bottom:14px">Type a seed and the Python pipeline retrains all four models, re-runs all seven analysis stages server-side (~2 s), and returns the verdict. Different seed, different synthetic world — same protocol.</div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
+        <input type="number" id="seed-input" value="42" min="0" max="999999" style="max-width:140px">
+        <button class="btn btn-primary" id="run-btn" onclick="runBackend()">Run pipeline server-side</button>
+      </div>
+      <div class="log-box" id="backend-log" style="max-height:120px"><div class="log-line">Awaiting run…</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Server Verdict (seed <span id="v-seed">—</span>)</div>
+      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Model</th><th>MAPE %</th><th>WACE ₹/day</th><th>Macro-F1</th><th>Effectiveness</th></tr></thead><tbody id="backend-table"><tr><td colspan="5" style="text-align:center;color:var(--text3)">run the pipeline to populate</td></tr></tbody></table></div>
+      <div class="narrative" id="backend-verdict" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Why this stands apart from existing food-waste research</div>
+    <div class="grid-3">
+      <div class="narrative"><strong class="hl">1 · WACE.</strong> A novel metric pricing forecast errors by direction and consequence (waste ₹140/kg vs stockout ₹30/serving) — with a ranking-flip test against MAPE. Accuracy leaderboards can't tell a food-waster from an under-server; WACE exists to.<br><br><strong class="hl">2 · Cost-weighted confusion matrices.</strong> Missing a High-waste day costs 10×; over-caution costs 2×. Both accuracies reported side by side.</div>
+      <div class="narrative"><strong class="hl">3 · Carbon payback of the model itself.</strong> Measured training energy vs CO₂ saved: browser-native models repay their carbon in microseconds — ~570,000× less CO₂ than cloud-training the same architecture.<br><br><strong class="hl">4 · Closed-loop propagation.</strong> Models forecast 30 days on their own predictions, exposing error compounding one-step benchmarks are blind to.</div>
+      <div class="narrative"><strong class="hl">5 · Radical honesty as method.</strong> Naive lag-7 control in every table, bootstrap CIs, paired t-tests, negative R² published, "never" reported when a model doesn't pay back.<br><br><strong class="hl">6 · Cross-runtime proof.</strong> Two independent implementations (browser JS, Python stdlib) verified to agree on all 365 days — reproducibility you can demo live.</div>
+    </div>
+  </div>
+
+  <div class="note" style="text-align:center;padding:20px 0">
+    FoodWaste AI Research Suite · Stage 2 · seeded &amp; reproducible · zero-dependency Python backend · Chart.js for rendering only — all science computes locally
+  </div>
+</main>
+
+<script src="engine.js"></script>
+<script>
+'use strict';
+FW.initNav('home');
+
+/* live headline tiles — real CV in the browser on page load */
+setTimeout(function () {
+  const ds = FW.generateDataset(42);
+  const cv = FW.runCV(ds);
+  const keys = ['lr', 'rf', 'lstm', 'naive'];
+  const waces = {};
+  keys.forEach(k => { waces[k] = FW.wace(cv.pooledEval[k].errs).waceDay; });
+  const bestM = keys.reduce((a, b) => cv.pooledEval[a].mape <= cv.pooledEval[b].mape ? a : b);
+  const bestW = keys.reduce((a, b) => waces[a] <= waces[b] ? a : b);
+  document.getElementById('h-best').textContent = FW.MK[bestM].name;
+  document.getElementById('h-best-sub').textContent =
+    'MAPE ' + cv.pooledEval[bestM].mape.toFixed(2) + '% · trained live in this browser just now';
+  document.getElementById('h-wace').textContent = '₹' + waces[bestW].toFixed(0) + '/day';
+  document.getElementById('h-justify').textContent =
+    '₹' + Math.round((waces.naive - waces[bestW]) * 365).toLocaleString() + '/yr';
+}, 60);
+
+/* backend availability tag */
+fetch('/api/health').then(r => r.json()).then(() => {
+  document.getElementById('backend-tag').textContent = '● backend online — try the widget below';
+  document.getElementById('backend-tag').style.color = 'var(--accent)';
+}).catch(() => {
+  document.getElementById('backend-tag').textContent = '○ start serve.py (or START_WEBSITE.bat) to enable';
+});
+
+function blog(msg, cls) {
+  const box = document.getElementById('backend-log');
+  const div = document.createElement('div');
+  div.className = 'log-line ' + (cls || '');
+  div.textContent = msg;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function runBackend() {
+  const seed = Math.max(0, Math.min(999999, parseInt(document.getElementById('seed-input').value || '42', 10)));
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  document.getElementById('backend-log').innerHTML = '';
+  blog('[' + new Date().toLocaleTimeString() + '] POST pipeline run, seed=' + seed + ' …');
+  const t0 = performance.now();
+  fetch('/api/run?seed=' + seed).then(r => {
+    if (!r.ok) throw new Error('server returned ' + r.status);
+    return r.json();
+  }).then(R => {
+    blog('[' + new Date().toLocaleTimeString() + '] complete in ' + ((performance.now() - t0) / 1000).toFixed(1) + 's (server-side Python)', 'ok');
+    document.getElementById('v-seed').textContent = seed;
+    const names = { lr: 'Linear Regression', rf: 'Random Forest', lstm: 'LSTM-Inspired', naive: 'Naive (lag-7)' };
+    const colors = { lr: '#3987e5', rf: '#c98500', lstm: '#2fae53', naive: '#9085e9' };
+    const rows = ['lr', 'rf', 'lstm', 'naive'].map(k => {
+      const best = k === R.best_overall ? ' class="best"' : '';
+      return '<tr><td class="model-name"><span class="swatch" style="background:' + colors[k] + '"></span>' + names[k] + '</td>' +
+        '<td>' + R.pooled_eval[k].mape.toFixed(2) + '</td>' +
+        '<td>' + R.wace[k].wace_day.toFixed(1) + '</td>' +
+        '<td>' + R.cls[k].macro_f1.toFixed(3) + '</td>' +
+        '<td' + best + '>' + R.composite[k].toFixed(1) + '</td></tr>';
+    }).join('');
+    document.getElementById('backend-table').innerHTML = rows;
+    document.getElementById('backend-verdict').innerHTML =
+      'Winner in this world: <strong>' + names[R.best_overall] + '</strong> · AI vs naive: <strong class="hl">₹' +
+      Math.round(R.ai_justification_rs_year).toLocaleString() + '/year</strong> saved · flip: ' + (R.flip ? 'YES' : 'no') +
+      ' — same protocol, different synthetic universe.';
+  }).catch(e => {
+    blog('ERROR: ' + e.message + ' — is serve.py running? (double-click START_WEBSITE.bat)', 'err');
+  }).finally(() => { btn.disabled = false; });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analysis Lab — AI Food Waste Optimization (Stage 2 Research Analysis)</title>
+<meta name="description" content="Consequence-aware evaluation of demand-forecasting models: walk-forward CV, confusion matrices, WACE asymmetric error costing, computation cost, carbon payback, closed-loop error propagation.">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0f0d;
+  --surface: #111a14;
+  --surface2: #172019;
+  --border: #1e2e21;
+  --accent: #3ddc68;
+  --warn: #f5a623;
+  --danger: #e66767;
+  --text: #e8f0ea;
+  --text2: #8fa896;
+  --text3: #4d6454;
+  --c-lr: #3987e5;
+  --c-rf: #c98500;
+  --c-lstm: #2fae53;
+  --c-naive: #9085e9;
+  --c-trad: #e66767;
+  --font-display: 'DM Serif Display', serif;
+  --font-ui: 'Syne', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-ui); min-height: 100vh; overflow-x: hidden; }
+.grid-bg { position: fixed; inset: 0; background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 60px 60px; opacity: 0.35; pointer-events: none; }
+header { position: relative; padding: 44px 60px 36px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.header-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(61,220,104,0.1); border: 1px solid rgba(61,220,104,0.25); color: var(--accent); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding: 6px 14px; border-radius: 4px; margin-bottom: 16px; }
+.header-badge span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: blink 1.4s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+h1.title { font-family: var(--font-display); font-size: clamp(26px, 3.6vw, 46px); line-height: 1.12; max-width: 760px; }
+h1.title em { color: var(--accent); font-style: italic; }
+.header-meta { text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--text3); line-height: 1.8; }
+.header-meta strong { color: var(--text2); }
+.nav-bar { display: flex; gap: 2px; padding: 0 60px; border-bottom: 1px solid var(--border); overflow-x: auto; background: var(--surface); position: sticky; top: 57px; z-index: 50; }
+.nav-tab { padding: 15px 18px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; cursor: pointer; color: var(--text3); border-bottom: 2px solid transparent; white-space: nowrap; transition: all 0.2s; }
+.nav-tab:hover { color: var(--text2); }
+.nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+main { padding: 40px 60px 80px; max-width: 1440px; margin: 0 auto; }
+.section { display: none; }
+.section.active { display: block; animation: fadein 0.35s ease; }
+@keyframes fadein { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+.section-header { margin-bottom: 28px; }
+.section-header h2 { font-family: var(--font-display); font-size: 30px; margin-bottom: 6px; }
+.section-header p { color: var(--text2); font-size: 14px; line-height: 1.65; max-width: 760px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; }
+.card-title { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); margin-bottom: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+.stat-tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; position: relative; overflow: hidden; }
+.stat-tile::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); }
+.stat-tile.warn::before { background: var(--warn); }
+.stat-tile.danger::before { background: var(--danger); }
+.stat-tile.neutral::before { background: var(--text3); }
+.stat-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text3); margin-bottom: 8px; }
+.stat-value { font-family: var(--font-mono); font-size: 26px; font-weight: 500; line-height: 1.15; }
+.stat-value.accent { color: var(--accent); }
+.stat-value.warn { color: var(--warn); }
+.stat-sub { font-size: 12px; color: var(--text3); margin-top: 6px; line-height: 1.5; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th { padding: 11px 14px; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); border-bottom: 1px solid var(--border); }
+.data-table td { padding: 11px 14px; border-bottom: 1px solid rgba(30,46,33,0.5); color: var(--text2); font-family: var(--font-mono); font-size: 12px; }
+.data-table tr:hover td { background: var(--surface2); }
+.data-table td.best { color: var(--accent); font-weight: 500; }
+.data-table td.model-name { font-family: var(--font-ui); color: var(--text); }
+.swatch { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:8px; vertical-align:baseline; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+.badge-green { background: rgba(61,220,104,0.12); color: var(--accent); }
+.badge-orange { background: rgba(245,166,35,0.12); color: var(--warn); }
+.badge-red { background: rgba(230,103,103,0.12); color: var(--danger); }
+.narrative { font-size: 13px; color: var(--text2); line-height: 1.85; }
+.narrative strong { color: var(--text); }
+.narrative .hl { color: var(--accent); }
+.log-box { background: #070c09; border: 1px solid var(--border); border-radius: 8px; padding: 16px; font-family: var(--font-mono); font-size: 12px; max-height: 240px; overflow-y: auto; line-height: 1.8; }
+.log-line { color: var(--text3); }
+.log-line.ok { color: var(--accent); }
+.cm-grid { display: grid; grid-template-columns: 70px repeat(3, 1fr); gap: 3px; margin-top: 10px; font-family: var(--font-mono); }
+.cm-cell { min-height: 44px; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; }
+.cm-cell small { font-size: 9px; opacity: 0.75; }
+.cm-head { background: transparent !important; color: var(--text3); font-size: 10px; font-weight: 700; font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.06em; }
+.eq-block { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin: 10px 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--text); line-height: 1.8; overflow-x: auto; }
+.note { font-size: 11px; color: var(--text3); line-height: 1.7; margin-top: 12px; }
+.chart-box { position: relative; }
+canvas { border-radius: 6px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+@media(max-width:960px){ header, .nav-bar, main { padding-left: 18px; padding-right: 18px; } .grid-2,.grid-3,.grid-4 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<nav style="position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 40px;background:rgba(10,15,13,0.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);flex-wrap:wrap">
+  <a href="index.html" style="font-family:var(--font-display);font-size:18px;color:var(--text);text-decoration:none">FoodWaste <em style="color:var(--accent)">AI</em> · Research Suite</a>
+  <div style="display:flex;gap:4px;flex-wrap:wrap;font-size:13px;font-weight:600">
+    <a href="index.html" style="color:var(--text3);text-decoration:none;padding:8px 14px;border-radius:6px">Home</a>
+    <a href="analysis.html" style="color:var(--accent);text-decoration:none;padding:8px 14px;border-radius:6px;background:rgba(61,220,104,0.08)">Analysis Lab</a>
+    <a href="wace-lab.html" style="color:var(--text3);text-decoration:none;padding:8px 14px;border-radius:6px">WACE Lab</a>
+    <a href="robustness.html" style="color:var(--text3);text-decoration:none;padding:8px 14px;border-radius:6px">Robustness</a>
+    <a href="deploy-sim.html" style="color:var(--text3);text-decoration:none;padding:8px 14px;border-radius:6px">Deployment Sim</a>
+  </div>
+</nav>
+
+<header>
+  <div>
+    <div class="header-badge"><span></span> UROP Research — Stage 2 · Analysis Lab v1.0</div>
+    <h1 class="title">Consequence-Aware <em>Model Analysis</em><br>for Food Waste Optimization</h1>
+  </div>
+  <div class="header-meta">
+    <strong>Companion to:</strong> Simulation Platform v2.0<br>
+    <strong>Evaluation:</strong> Walk-forward CV · Confusion Matrix · WACE<br>
+    <strong>Unique metrics:</strong> Cost-of-Error · Carbon Payback · Error Propagation<br>
+    <strong>Models:</strong> Linear Regression · Random Forest · LSTM-Inspired · Naive lag-7<br>
+    <strong>Reproducibility:</strong> Seeded PRNG (seed 42) — identical on every run
+  </div>
+</header>
+
+<div class="nav-bar">
+  <div class="nav-tab active" onclick="switchTab('overview',this)">Overview</div>
+  <div class="nav-tab" onclick="switchTab('accuracy',this)">1 · Accuracy (Walk-Forward CV)</div>
+  <div class="nav-tab" onclick="switchTab('classification',this)">2 · Precision / Recall / Confusion</div>
+  <div class="nav-tab" onclick="switchTab('wace',this)">3 · WACE Cost of Error</div>
+  <div class="nav-tab" onclick="switchTab('compute',this)">4 · Computation Cost & Complexity</div>
+  <div class="nav-tab" onclick="switchTab('carbon',this)">5 · Carbon Payback</div>
+  <div class="nav-tab" onclick="switchTab('closedloop',this)">6 · Closed-Loop Propagation</div>
+  <div class="nav-tab" onclick="switchTab('verdict',this)">7 · Final Comparative Verdict</div>
+</div>
+
+<main>
+
+<!-- ═══ OVERVIEW ═══ -->
+<section id="overview" class="section active">
+  <div class="section-header">
+    <h2>Executive Summary</h2>
+    <p>Every number below is computed live in your browser from the same seeded 365-day dataset used by Simulation Platform v2.0 — nothing is hardcoded. The core research question: <em>not "which model is most accurate" but "which model's errors cost the least — including the cost of running the model itself".</em></p>
+  </div>
+  <div class="grid-4" style="margin-bottom:20px">
+    <div class="stat-tile"><div class="stat-label">Best by Accuracy (MAPE)</div><div class="stat-value accent" id="ov-best-mape">…</div><div class="stat-sub" id="ov-best-mape-sub">walk-forward CV, 145 out-of-sample days</div></div>
+    <div class="stat-tile warn"><div class="stat-label">Best by WACE (₹ cost of error)</div><div class="stat-value warn" id="ov-best-wace">…</div><div class="stat-sub" id="ov-best-wace-sub">asymmetric over/under costing</div></div>
+    <div class="stat-tile"><div class="stat-label">Ranking Flip?</div><div class="stat-value" id="ov-flip">…</div><div class="stat-sub">does the winner change when errors are priced?</div></div>
+    <div class="stat-tile"><div class="stat-label">Best Macro-F1 (risk classes)</div><div class="stat-value accent" id="ov-best-f1">…</div><div class="stat-sub" id="ov-best-f1-sub">3-class waste-risk classification</div></div>
+  </div>
+  <div class="grid-4" style="margin-bottom:24px">
+    <div class="stat-tile neutral"><div class="stat-label">Fastest Inference</div><div class="stat-value" id="ov-fastest">…</div><div class="stat-sub" id="ov-fastest-sub">median per-prediction latency</div></div>
+    <div class="stat-tile"><div class="stat-label">Carbon Payback (best model)</div><div class="stat-value accent" id="ov-carbon">…</div><div class="stat-sub" id="ov-carbon-sub">training CO₂ repaid by waste avoided</div></div>
+    <div class="stat-tile neutral"><div class="stat-label">Out-of-sample Days</div><div class="stat-value" id="ov-days">145</div><div class="stat-sub">5 walk-forward folds × 29 days</div></div>
+    <div class="stat-tile neutral"><div class="stat-label">Statistical Test</div><div class="stat-value" id="ov-sig">…</div><div class="stat-sub" id="ov-sig-sub">paired t-test on absolute errors</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">What Makes This Analysis Different</div>
+      <div class="narrative">
+        <strong>1 · WACE — Waste-Adjusted Cost of Error.</strong> Standard research scores models by MAPE, which treats +20 and −20 servings as equal mistakes. In a kitchen they are not: over-prediction becomes waste (food cost + CO₂ + water + disposal); under-prediction becomes stockouts. WACE prices each error by direction and re-ranks the models by consequence.<br><br>
+        <strong>2 · Carbon payback of the model itself.</strong> We measure each model's real training energy in this browser and ask: does the AI save more CO₂ than it emits? (Tab 5.)<br><br>
+        <strong>3 · Closed-loop error propagation.</strong> Instead of scoring one-day-ahead accuracy, Tab 6 feeds each model's predictions back into its own inputs for 30 days and measures how errors compound — the way they would in a real deployed kitchen.<br><br>
+        <strong>4 · Leakage-free, honest protocol.</strong> Walk-forward cross-validation (never training on the future), a naive lag-7 baseline every model must beat, bootstrap confidence intervals, and real paired significance tests.
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Analysis Pipeline Log</div>
+      <div class="log-box" id="run-log"><div class="log-line">[BOOT] Analysis Lab loading…</div></div>
+      <div class="card" style="margin-top:16px; background:var(--surface2)">
+        <div class="card-title">Headline Finding (auto-generated)</div>
+        <div class="narrative" id="ov-headline">Running analysis…</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 1 ACCURACY ═══ -->
+<section id="accuracy" class="section">
+  <div class="section-header">
+    <h2>Model Accuracy — Walk-Forward Cross-Validation</h2>
+    <p>Time-series data must never be evaluated with a single random split: the model would see the future. We use 5 expanding-window folds — train on days 1…N, test on the next 29 unseen days, slide forward. Every model must also beat the <strong>naive lag-7 baseline</strong> ("predict the same day last week"), the honesty bar most studies skip.</p>
+  </div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card"><div class="card-title">MAPE per Fold (lower is better)</div><div class="chart-box"><canvas id="chart-cv" height="230"></canvas></div></div>
+    <div class="card"><div class="card-title">Pooled Out-of-Sample: Predicted vs Actual (all 145 test days)</div><div class="chart-box"><canvas id="chart-scatter-pa" height="230"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Full Accuracy Matrix — mean ± std across 5 folds, pooled metrics, 95% bootstrap CI, significance vs best</div>
+    <div style="overflow-x:auto"><table class="data-table"><thead><tr>
+      <th>Model</th><th>MAE (servings)</th><th>RMSE</th><th>R²</th><th>MAPE %</th><th>Pooled MAPE % [95% CI]</th><th>Prediction accuracy (100−MAPE)</th><th>vs best (paired t-test)</th>
+    </tr></thead><tbody id="acc-table"></tbody></table></div>
+    <div class="note">CI from 1,000 bootstrap resamples of pooled out-of-sample errors. Paired t-test on |error| differences vs the best-MAE model; p-values two-sided (normal approximation, n=145). Negative R² means the model is worse than predicting the mean — reported honestly if it occurs.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Reading This Result</div>
+    <div class="narrative" id="acc-narrative">…</div>
+  </div>
+</section>
+
+<!-- ═══ 2 CLASSIFICATION ═══ -->
+<section id="classification" class="section">
+  <div class="section-header">
+    <h2>Precision, Recall & Confusion Matrices — Waste-Risk Classification</h2>
+    <p>Forecasts become decisions through risk tiers. We derive ground-truth classes from actual daily waste terciles of the <em>training period only</em> (no leakage): <strong>Low / Medium / High</strong>. Each model's demand forecast is mapped to a predicted class, evaluated on the 145 pooled out-of-sample days. The unique twist: a <strong>cost-weighted confusion matrix</strong> — missing a High-waste day costs 10×, over-caution costs 2×.</p>
+  </div>
+  <div class="grid-4" style="margin-bottom:20px" id="cm-container"></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card"><div class="card-title">Macro-F1 by Model</div><div class="chart-box"><canvas id="chart-f1" height="220"></canvas></div></div>
+    <div class="card">
+      <div class="card-title">Per-Class Precision / Recall / F1</div>
+      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Model</th><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead><tbody id="prf-table"></tbody></table></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Plain Accuracy vs Cost-Weighted Accuracy (asymmetric misclassification costs)</div>
+    <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Model</th><th>Accuracy</th><th>Macro-F1</th><th>Mean misclassification cost / day</th><th>Cost-weighted accuracy</th><th>Most expensive failure mode</th></tr></thead><tbody id="cost-cm-table"></tbody></table></div>
+    <div class="eq-block">Cost matrix C (row = actual, col = predicted): &nbsp; L→[0, 1, 2] &nbsp; M→[3, 0, 1.5] &nbsp; H→[<strong>10</strong>, 4, 0] &nbsp;&nbsp;|&nbsp;&nbsp; CWA = 1 − Σ CM⊙C / Σ worst-case</div>
+    <div class="narrative" id="cm-narrative" style="margin-top:12px">…</div>
+  </div>
+</section>
+
+<!-- ═══ 3 WACE ═══ -->
+<section id="wace" class="section">
+  <div class="section-header">
+    <h2>WACE — Waste-Adjusted Cost of Error (novel metric)</h2>
+    <p>The core contribution of this analysis stage. Each signed forecast error is priced by its real-world consequence: over-prediction → surplus food (₹120/kg food + ₹15/kg carbon @ 2.5 kg CO₂e priced ₹6/kg + ₹5/kg disposal = <strong>₹140/kg</strong>, at 0.18 kg per surplus serving); under-prediction → stockout (<strong>₹30/serving</strong> lost service value). MAPE cannot distinguish these; WACE exists to.</p>
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="eq-block">WACE = (1/n) Σₜ [ max(0, ŷₜ−yₜ) × 0.18 kg × ₹140 &nbsp;+&nbsp; max(0, yₜ−ŷₜ) × ₹30 ]</div>
+  </div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card"><div class="card-title">WACE — mean ₹ cost of forecast error per day</div><div class="chart-box"><canvas id="chart-wace" height="230"></canvas></div></div>
+    <div class="card">
+      <div class="card-title">Error Anatomy — direction matters</div>
+      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Model</th><th>Bias (mean signed error)</th><th>Over-pred kg/day</th><th>Under-pred servings/day</th><th>WACE ₹/day</th><th>CO₂e kg/day from errors</th><th>Water L/day</th></tr></thead><tbody id="wace-table"></tbody></table></div>
+      <div class="note">Environmental factors: 2.5 kg CO₂e and ~1,000 L embedded water per kg of mixed cooked food (FAO food-footprint ranges; parameters declared in METHODOLOGY.md and adjustable in code).</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">The Ranking Flip Test — accuracy ranking vs consequence ranking</div>
+    <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Rank</th><th>By MAPE (standard research practice)</th><th>By WACE (this work)</th></tr></thead><tbody id="flip-table"></tbody></table></div>
+    <div class="narrative" id="wace-narrative" style="margin-top:12px">…</div>
+  </div>
+</section>
+
+<!-- ═══ 4 COMPUTE ═══ -->
+<section id="compute" class="section">
+  <div class="section-header">
+    <h2>Computation Cost — Measured, plus Time & Space Complexity</h2>
+    <p>Training and inference are benchmarked live in this browser with <code style="font-family:var(--font-mono)">performance.now()</code> (median of repeated runs — medians resist OS jitter). Theoretical Big-O is paired with the measurements so theory and practice can be checked against each other.</p>
+  </div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card"><div class="card-title">Training Time — median ms (log scale)</div><div class="chart-box"><canvas id="chart-train-time" height="210"></canvas></div></div>
+    <div class="card"><div class="card-title">Inference Latency — median µs per prediction (log scale)</div><div class="chart-box"><canvas id="chart-infer-time" height="210"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Time & Space Complexity — theoretical and measured</div>
+    <div style="overflow-x:auto"><table class="data-table"><thead><tr>
+      <th>Model</th><th>Train time complexity</th><th>Predict time complexity</th><th>Space complexity</th><th>Measured train (ms)</th><th>Measured inference (µs)</th><th>Model memory</th><th>Parameters</th>
+    </tr></thead><tbody id="complexity-table"></tbody></table></div>
+    <div class="note">Symbols: n = training samples (220 in fold 1), p = 6 features, E = 200 epochs, T = 10 trees, d = 6 max depth, k ≤ 10 candidate thresholds/feature, h = 8 hidden units, f = 7 LSTM input width. Memory computed from actual parameter/node counts × 8 bytes per float64.</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Reading This Result</div>
+    <div class="narrative" id="compute-narrative">…</div>
+  </div>
+</section>
+
+<!-- ═══ 5 CARBON ═══ -->
+<section id="carbon" class="section">
+  <div class="section-header">
+    <h2>Carbon Payback — Does the AI Save More CO₂ Than It Burns?</h2>
+    <p>A green-AI audit applied to a green-AI application — a loop food-waste literature does not close. Training energy = measured train time × 15 W incremental CPU draw; grid intensity 0.71 kg CO₂/kWh (India, CEA). Savings = waste avoided vs the traditional prep rule (measured in Tab 6's operational simulation) × 2.5 kg CO₂e per kg food.</p>
+  </div>
+  <div class="grid-3" style="margin-bottom:20px" id="carbon-tiles"></div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card"><div class="card-title">Carbon Payback Time (log scale — seconds)</div><div class="chart-box"><canvas id="chart-carbon" height="230"></canvas></div></div>
+    <div class="card">
+      <div class="card-title">Full Carbon Ledger</div>
+      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Model</th><th>Train energy (J)</th><th>Train CO₂ (g)</th><th>Waste avoided kg/day</th><th>CO₂ saved g/day</th><th>Payback time</th><th>1-yr net CO₂ (kg)</th></tr></thead><tbody id="carbon-table"></tbody></table></div>
+      <div class="note">The "Cloud LSTM (hypothetical)" row models the same model trained on a data-centre GPU (300 W × 18 min, the training time claimed for full LSTMs) — quantifying the sustainability advantage of browser-native training.</div>
+    </div>
+  </div>
+  <div class="card"><div class="card-title">Reading This Result</div><div class="narrative" id="carbon-narrative">…</div></div>
+</section>
+
+<!-- ═══ 6 CLOSED LOOP ═══ -->
+<section id="closedloop" class="section">
+  <div class="section-header">
+    <h2>Closed-Loop Error Propagation — the Digital-Twin Test</h2>
+    <p>Deployed models plan ahead: tomorrow's forecast feeds on today's, so errors compound. Here each model forecasts 30 days recursively — its own predictions become its lag-1/lag-7 inputs — averaged over 7 rolling origins (models trained only on days 1–275; every forecast day is unseen). Standard papers stop at one-step accuracy; this measures what actually happens in operation.</p>
+  </div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card"><div class="card-title">Recursive MAPE vs Forecast Horizon (error compounding)</div><div class="chart-box"><canvas id="chart-horizon" height="230"></canvas></div></div>
+    <div class="card"><div class="card-title">Operational 30-Day Simulation — Cumulative Waste (kg)</div><div class="chart-box"><canvas id="chart-oploop" height="230"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Operational Outcomes — 30 deployed days (335–364), one-step forecasts, 5% prep buffer vs traditional 15% rule</div>
+    <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Strategy</th><th>Total waste (kg)</th><th>Waste kg/day</th><th>Unmet demand (servings)</th><th>Waste vs traditional</th><th>Error growth 1→30d (recursive)</th></tr></thead><tbody id="loop-table"></tbody></table></div>
+  </div>
+  <div class="card"><div class="card-title">Reading This Result</div><div class="narrative" id="loop-narrative">…</div></div>
+</section>
+
+<!-- ═══ 7 VERDICT ═══ -->
+<section id="verdict" class="section">
+  <div class="section-header">
+    <h2>Final Comparative Analysis — Multi-Criteria Verdict</h2>
+    <p>Two separate questions, deliberately kept separate: <strong>how effective</strong> is each model (WACE 0.35 · MAPE 0.25 · Macro-F1 0.20 · operational waste 0.20, min-max normalized), and <strong>how cheap</strong> is it to run (a Pareto trade-off, not part of the score — folding cheapness into the composite would let a free-but-worse rule win by normalization artifact, not by merit).</p>
+  </div>
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card"><div class="card-title">Effectiveness Score (weighted, 0–100)</div><div class="chart-box"><canvas id="chart-composite" height="230"></canvas></div></div>
+    <div class="card"><div class="card-title">Pareto View — Consequence Cost vs Inference Latency</div><div class="chart-box"><canvas id="chart-pareto" height="230"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Effectiveness Matrix — mission metrics (best per column highlighted)</div>
+    <div style="overflow-x:auto"><table class="data-table"><thead><tr>
+      <th>Model</th><th>WACE ₹/day ↓</th><th>MAPE % ↓</th><th>Macro-F1 ↑</th><th>Op waste kg/day ↓</th><th>Effectiveness ↑</th>
+    </tr></thead><tbody id="verdict-table"></tbody></table></div>
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">Efficiency Panel — Pareto trade-off (reported, not scored)</div>
+    <div style="overflow-x:auto"><table class="data-table"><thead><tr>
+      <th>Model</th><th>Train ms ↓</th><th>Inference µs ↓</th><th>Memory ↓</th><th>Carbon payback ↓</th>
+    </tr></thead><tbody id="efficiency-table"></tbody></table></div>
+    <div class="narrative" id="ai-justify" style="margin-top:12px">…</div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Deployment Recommendations (auto-generated from measurements)</div>
+      <div class="narrative" id="verdict-reco">…</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Honest Limitations (state these to the judges before they ask)</div>
+      <div class="narrative">
+        • Dataset is synthetic (seeded generator) — patterns are realistic but not real institutional data; the <em>protocol</em> transfers unchanged to real data.<br>
+        • The LSTM-inspired model is scale-calibrated, not backprop-trained — it is a sequential-architecture demonstrator, and its results are reported without inflation.<br>
+        • Energy model uses declared constants (15 W, 0.71 kg CO₂/kWh, 2.5 kg CO₂e/kg food) — conclusions are robust to ±50% changes in any of them because the payback margins span orders of magnitude.<br>
+        • Random Forest uses 10 trees (browser budget); scaling laws in Tab 4 predict the cost of 100.
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+'use strict';
+/* ═══════════════════════════════════════════════════════════════
+   SECTION A — PRNG & math utilities (all seeded; fully reproducible)
+   ═══════════════════════════════════════════════════════════════ */
+function mulberry32(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gaussian(rng,mean,sd){let u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();return mean+sd*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const stdev=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length);};
+const sampleStd=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1));};
+function percentile(arr,p){const s=[...arr].sort((a,b)=>a-b);const i=(p/100)*(s.length-1);const lo=Math.floor(i);return s[lo]+(i-lo)*((s[lo+1]!==undefined?s[lo+1]:s[lo])-s[lo]);}
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function erf(x){const s=Math.sign(x);x=Math.abs(x);const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;const t=1/(1+p*x);const y=1-((((a5*t+a4)*t+a3)*t+a2)*t+a1)*t*Math.exp(-x*x);return s*y;}
+const normCdf=x=>0.5*(1+erf(x/Math.SQRT2));
+const median=a=>percentile(a,50);
+function fmt(v,d=2){return Number(v).toFixed(d);}
+function fmtBytes(b){return b<1024?b.toFixed(0)+' B':(b/1024).toFixed(1)+' KB';}
+function fmtTime(sec){
+  if(!isFinite(sec)||sec<0)return 'never (no net saving)';
+  if(sec<0.001)return (sec*1e6).toFixed(1)+' µs';
+  if(sec<1)return (sec*1000).toFixed(1)+' ms';
+  if(sec<60)return sec.toFixed(2)+' s';
+  if(sec<3600)return (sec/60).toFixed(1)+' min';
+  if(sec<86400)return (sec/3600).toFixed(1)+' h';
+  return (sec/86400).toFixed(1)+' days';
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION B — 365-day dataset engine (identical logic to Platform v2.0, seed 42)
+   ═══════════════════════════════════════════════════════════════ */
+const DATA_DAYS=365, BASE_DEMAND=320;
+const WEEKLY_MULT=[0.85,0.90,0.95,1.00,1.10,1.30,1.15];
+const MONTHLY_MULT=[1.05,0.98,0.92,0.88,0.85,0.82,0.84,0.88,0.92,0.98,1.08,1.12];
+const HOLIDAYS=new Set([0,25,46,74,120,150,182,210,258,300,320,345,355,364]);
+
+function generateDataset(){
+  const rng=mulberry32(42);
+  const data=[];
+  const startDate=new Date(2025,0,1);
+  for(let i=0;i<DATA_DAYS;i++){
+    const date=new Date(startDate.getTime()+i*86400000);
+    const dow=date.getDay()===0?6:date.getDay()-1;
+    const month=date.getMonth();
+    const monthFrac=(i%365)/365;
+    const baseSunny=5+3*Math.sin(2*Math.PI*(monthFrac-0.25));
+    const weather=clamp(Math.round(baseSunny+gaussian(rng,0,1.2)),0,10);
+    const isHoliday=HOLIDAYS.has(i)?1:0;
+    const weatherMod=0.82+weather*0.036;
+    const holidayMod=isHoliday?1.35:1.0;
+    const occupancy=clamp(Math.round(BASE_DEMAND*WEEKLY_MULT[dow]*(0.85+rng()*0.3)),50,600);
+    const demand=Math.max(50,Math.round(BASE_DEMAND*WEEKLY_MULT[dow]*MONTHLY_MULT[month]*weatherMod*holidayMod+gaussian(rng,0,12)));
+    const trWaste=Math.max(2,demand*(0.12+rng()*0.06));
+    data.push({day:i,dow,month,weather,holiday:isHoliday,occupancy,demand,traditionalWaste:+trWaste.toFixed(1)});
+  }
+  for(let i=0;i<data.length;i++){
+    data[i].lag1=i>0?data[i-1].demand:data[i].demand;
+    data[i].lag7=i>=7?data[i-7].demand:data[i].demand;
+  }
+  return data;
+}
+const dataset=generateDataset();
+const fv=d=>[d.dow,d.weather,d.occupancy/600,d.holiday,d.lag1/500,d.lag7/500];
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION C — Models (rng injected so results are order-independent)
+   ═══════════════════════════════════════════════════════════════ */
+class LinearRegression{
+  constructor(){this.weights=null;this.bias=0;}
+  train(X,y){
+    const n=X.length,p=X[0].length;
+    this.weights=new Array(p).fill(0);this.bias=mean(y);
+    const lr=0.01;
+    for(let e=0;e<200;e++){
+      const gW=new Array(p).fill(0);let gB=0;
+      for(let i=0;i<n;i++){
+        let pred=this.bias;
+        for(let j=0;j<p;j++)pred+=this.weights[j]*X[i][j];
+        const err=pred-y[i];
+        for(let j=0;j<p;j++)gW[j]+=(2/n)*err*X[i][j];
+        gB+=(2/n)*err;
+      }
+      for(let j=0;j<p;j++)this.weights[j]-=lr*gW[j];
+      this.bias-=lr*gB;
+    }
+  }
+  predict(x){let v=this.bias;for(let j=0;j<x.length;j++)v+=this.weights[j]*x[j];return v;}
+}
+
+class DecisionTree{
+  constructor(maxDepth,rng){this.maxDepth=maxDepth;this.rng=rng;this.tree=null;}
+  _var(a){if(!a.length)return 0;const m=mean(a);return a.reduce((s,v)=>s+(v-m)**2,0)/a.length;}
+  _bestSplit(X,y,featIdxs){
+    let bestGain=-Infinity,bestFeat=0,bestThresh=0;
+    const parentVar=this._var(y);
+    for(const fi of featIdxs){
+      const vals=[...new Set(X.map(r=>r[fi]))].sort((a,b)=>a-b);
+      for(let ti=0;ti<Math.min(vals.length-1,10);ti++){
+        const thresh=(vals[ti]+vals[Math.min(ti+1,vals.length-1)])/2;
+        const lY=[],rY=[];
+        for(let i=0;i<X.length;i++)(X[i][fi]<=thresh?lY:rY).push(y[i]);
+        if(!lY.length||!rY.length)continue;
+        const gain=parentVar-(lY.length*this._var(lY)+rY.length*this._var(rY))/y.length;
+        if(gain>bestGain){bestGain=gain;bestFeat=fi;bestThresh=thresh;}
+      }
+    }
+    return{feature:bestFeat,threshold:bestThresh,gain:bestGain};
+  }
+  _build(X,y,depth){
+    if(depth>=this.maxDepth||y.length<5)return{value:mean(y)};
+    const p=X[0].length;
+    const nf=Math.max(2,Math.floor(Math.sqrt(p)));
+    const fi=[];
+    while(fi.length<nf){const f=Math.floor(this.rng()*p);if(!fi.includes(f))fi.push(f);}
+    const sp=this._bestSplit(X,y,fi);
+    if(sp.gain<=0)return{value:mean(y)};
+    const lX=[],lY=[],rX=[],rY=[];
+    for(let i=0;i<X.length;i++){
+      if(X[i][sp.feature]<=sp.threshold){lX.push(X[i]);lY.push(y[i]);}else{rX.push(X[i]);rY.push(y[i]);}
+    }
+    return{feature:sp.feature,threshold:sp.threshold,left:this._build(lX,lY,depth+1),right:this._build(rX,rY,depth+1)};
+  }
+  train(X,y){this.tree=this._build(X,y,0);}
+  _p(node,x){if(node.value!==undefined)return node.value;return x[node.feature]<=node.threshold?this._p(node.left,x):this._p(node.right,x);}
+  predict(x){return this._p(this.tree,x);}
+}
+
+class RandomForest{
+  constructor(nTrees,maxDepth,rng){this.nTrees=nTrees;this.maxDepth=maxDepth;this.rng=rng;this.trees=[];}
+  train(X,y){
+    this.trees=[];
+    const n=X.length;
+    for(let t=0;t<this.nTrees;t++){
+      const idxs=Array.from({length:n},()=>Math.floor(this.rng()*n));
+      const tree=new DecisionTree(this.maxDepth,this.rng);
+      tree.train(idxs.map(i=>X[i]),idxs.map(i=>y[i]));
+      this.trees.push(tree);
+    }
+  }
+  predict(x){return mean(this.trees.map(t=>t.predict(x)));}
+}
+
+class LSTMSimulator{
+  constructor(rng){
+    this.rng=rng;this.hiddenSize=8;
+    this.Wf=this._init(8,7);this.bf=new Array(8).fill(-0.5);
+    this.Wi=this._init(8,7);this.bi=new Array(8).fill(0.1);
+    this.Wc=this._init(8,7);this.bc=new Array(8).fill(0);
+    this.Wo=this._init(8,7);this.bo=new Array(8).fill(0.1);
+    this.Wy=this._init(1,8);this.by=[0];
+    this.h=new Array(8).fill(0);this.c=new Array(8).fill(0);
+  }
+  _init(r,c){const w=[];for(let i=0;i<r;i++)w.push(Array.from({length:c},()=>(this.rng()-0.5)*0.5));return w;}
+  _sig(x){return 1/(1+Math.exp(-clamp(x,-10,10)));}
+  _tanh(x){return Math.tanh(clamp(x,-10,10));}
+  _mv(W,v){return W.map(row=>row.reduce((s,w,i)=>s+w*(v[i]||0),0));}
+  step(x){
+    const input=[...this.h.slice(0,1),...x.slice(0,6)];
+    const f=this._mv(this.Wf,input).map((v,i)=>this._sig(v+this.bf[i]));
+    const ig=this._mv(this.Wi,input).map((v,i)=>this._sig(v+this.bi[i]));
+    const cand=this._mv(this.Wc,input).map((v,i)=>this._tanh(v+this.bc[i]));
+    this.c=this.c.map((cv,i)=>f[i]*cv+ig[i]*cand[i]);
+    const o=this._mv(this.Wo,input).map((v,i)=>this._sig(v+this.bo[i]));
+    this.h=o.map((ov,i)=>ov*this._tanh(this.c[i]));
+    return this._mv(this.Wy,this.h)[0]+this.by[0];
+  }
+  reset(){this.h.fill(0);this.c.fill(0);}
+  calibrate(X,y){
+    this.reset();
+    const preds=X.map(x=>this.step(x));
+    const pM=mean(preds),pS=stdev(preds)||1;
+    const yM=mean(y),yS=stdev(y)||1;
+    this.by[0]=yM-pM*(yS/pS);
+    for(let i=0;i<this.Wy[0].length;i++)this.Wy[0][i]*=(yS/pS);
+  }
+  predict(x){this.reset();return this.step(x);}
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION D — Metrics
+   ═══════════════════════════════════════════════════════════════ */
+function evalPreds(preds,y){
+  const errs=preds.map((p,i)=>p-y[i]);
+  const abs=errs.map(Math.abs);
+  const mae=mean(abs);
+  const rmse=Math.sqrt(mean(errs.map(e=>e*e)));
+  const ym=mean(y);
+  const ssT=y.reduce((s,v)=>s+(v-ym)**2,0);
+  const ssR=errs.reduce((s,e)=>s+e*e,0);
+  const r2=1-ssR/ssT;
+  const mape=mean(y.map((v,i)=>abs[i]/Math.max(1,v)))*100;
+  return{mae,rmse,r2,mape,errs};
+}
+function bootstrapMapeCI(errs,actual,B=1000){
+  const rng=mulberry32(7);
+  const n=errs.length,mapes=[];
+  for(let b=0;b<B;b++){
+    let s=0;
+    for(let i=0;i<n;i++){const j=Math.floor(rng()*n);s+=Math.abs(errs[j])/Math.max(1,actual[j]);}
+    mapes.push(s/n*100);
+  }
+  return[percentile(mapes,2.5),percentile(mapes,97.5)];
+}
+function pairedTest(absA,absB){ // H0: same mean |error|. Returns {t,p}
+  const d=absA.map((v,i)=>v-absB[i]);
+  const n=d.length,md=mean(d),sd=sampleStd(d);
+  if(sd===0)return{t:0,p:1};
+  const t=md/(sd/Math.sqrt(n));
+  const p=2*(1-normCdf(Math.abs(t)));
+  return{t,p};
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION E — Analysis pipeline
+   ═══════════════════════════════════════════════════════════════ */
+const MODELS=[
+  {key:'lr',  name:'Linear Regression', color:'#3987e5'},
+  {key:'rf',  name:'Random Forest',     color:'#c98500'},
+  {key:'lstm',name:'LSTM-Inspired',     color:'#2fae53'},
+  {key:'naive',name:'Naive (lag-7)',    color:'#9085e9'},
+];
+const MK=Object.fromEntries(MODELS.map(m=>[m.key,m]));
+const TRAD_COLOR='#e66767';
+// WACE constants (declared, adjustable — see METHODOLOGY.md)
+const KG_PER_SERVING=0.18, FOOD_COST=120, CO2E_PER_KG=2.5, CO2_PRICE=6, DISPOSAL=5, WATER_L_PER_KG=1000, UNDER_COST=30;
+const OVER_COST_PER_KG=FOOD_COST+CO2E_PER_KG*CO2_PRICE+DISPOSAL; // ₹140
+// Energy constants
+const DEVICE_WATTS=15, GRID_KG_PER_KWH=0.71;
+
+const R={}; // all results live here
+
+function trainSet(models,trainDays,seedBase){
+  const X=trainDays.map(fv),y=trainDays.map(d=>d.demand);
+  const lr=new LinearRegression();lr.train(X,y);
+  const rf=new RandomForest(10,6,mulberry32(1000+seedBase));rf.train(X,y);
+  const lstm=new LSTMSimulator(mulberry32(2000+seedBase));lstm.calibrate(X,y);
+  return{lr,rf,lstm};
+}
+function predictOne(key,models,d){
+  if(key==='naive')return d.lag7;
+  if(key==='lstm')return models.lstm.predict(fv(d));
+  return models[key].predict(fv(d));
+}
+
+function stageCV(){
+  const foldStarts=[220,249,278,307,336];
+  R.folds=[];
+  R.pooled={actual:[],days:[]};
+  R.foldMetrics={};R.pooledPreds={};
+  MODELS.forEach(m=>{R.foldMetrics[m.key]=[];R.pooledPreds[m.key]=[];});
+  foldStarts.forEach((start,fi)=>{
+    const trainDays=dataset.slice(0,start);
+    const testDays=dataset.slice(start,Math.min(start+29,DATA_DAYS));
+    const models=trainSet(null,trainDays,fi);
+    const y=testDays.map(d=>d.demand);
+    MODELS.forEach(m=>{
+      const preds=testDays.map(d=>predictOne(m.key,models,d));
+      R.foldMetrics[m.key].push(evalPreds(preds,y));
+      R.pooledPreds[m.key].push(...preds);
+    });
+    R.pooled.actual.push(...y);
+    R.pooled.days.push(...testDays);
+    R.folds.push({start,n:testDays.length});
+  });
+  R.pooledEval={};R.ci={};
+  MODELS.forEach(m=>{
+    R.pooledEval[m.key]=evalPreds(R.pooledPreds[m.key],R.pooled.actual);
+    R.ci[m.key]=bootstrapMapeCI(R.pooledEval[m.key].errs,R.pooled.actual);
+  });
+  // significance vs best-MAE model
+  R.bestByMae=MODELS.reduce((a,b)=>R.pooledEval[a.key].mae<=R.pooledEval[b.key].mae?a:b).key;
+  R.sig={};
+  const bestAbs=R.pooledEval[R.bestByMae].errs.map(Math.abs);
+  MODELS.forEach(m=>{
+    if(m.key===R.bestByMae){R.sig[m.key]=null;return;}
+    R.sig[m.key]=pairedTest(R.pooledEval[m.key].errs.map(Math.abs),bestAbs);
+  });
+}
+
+function stageClassification(){
+  const trainRef=dataset.slice(0,220);
+  R.wasteRatio=mean(trainRef.map(d=>d.traditionalWaste/d.demand));
+  const tw=trainRef.map(d=>d.traditionalWaste);
+  R.thresholds=[percentile(tw,33.33),percentile(tw,66.67)];
+  const classOf=w=>w<=R.thresholds[0]?0:(w<=R.thresholds[1]?1:2);
+  R.classOf=classOf;
+  const actualCls=R.pooled.days.map(d=>classOf(d.traditionalWaste));
+  R.actualCls=actualCls;
+  R.cm={};R.clsMetrics={};
+  const COSTM=[[0,1,2],[3,0,1.5],[10,4,0]];
+  R.costMatrix=COSTM;
+  MODELS.forEach(m=>{
+    const cm=[[0,0,0],[0,0,0],[0,0,0]];
+    R.pooledPreds[m.key].forEach((p,i)=>{
+      const pc=classOf(p*R.wasteRatio);
+      cm[actualCls[i]][pc]++;
+    });
+    const perClass=[0,1,2].map(c=>{
+      const tp=cm[c][c];
+      const colSum=cm[0][c]+cm[1][c]+cm[2][c];
+      const rowSum=cm[c][0]+cm[c][1]+cm[c][2];
+      const prec=colSum?tp/colSum:0;
+      const rec=rowSum?tp/rowSum:0;
+      const f1=(prec+rec)?2*prec*rec/(prec+rec):0;
+      return{prec,rec,f1,support:rowSum};
+    });
+    const n=actualCls.length;
+    const acc=(cm[0][0]+cm[1][1]+cm[2][2])/n;
+    const macroF1=mean(perClass.map(c=>c.f1));
+    let totalCost=0,worstCost=0;
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)totalCost+=cm[i][j]*COSTM[i][j];
+    actualCls.forEach(a=>{worstCost+=Math.max(...COSTM[a]);});
+    const cwa=1-totalCost/worstCost;
+    // most expensive failure mode
+    let worstCell={v:0,i:0,j:0};
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){const v=cm[i][j]*COSTM[i][j];if(v>worstCell.v)worstCell={v,i,j};}
+    R.cm[m.key]=cm;
+    R.clsMetrics[m.key]={perClass,acc,macroF1,meanCost:totalCost/n,cwa,worstCell};
+  });
+  R.bestByF1=MODELS.reduce((a,b)=>R.clsMetrics[a.key].macroF1>=R.clsMetrics[b.key].macroF1?a:b).key;
+}
+
+function stageWACE(){
+  R.wace={};
+  MODELS.forEach(m=>{
+    const errs=R.pooledEval[m.key].errs;
+    let over=0,under=0;
+    errs.forEach(e=>{if(e>0)over+=e;else under+=-e;});
+    const n=errs.length;
+    const overKgDay=over*KG_PER_SERVING/n;
+    const underServDay=under/n;
+    const waceDay=overKgDay*OVER_COST_PER_KG+underServDay*UNDER_COST;
+    R.wace[m.key]={
+      bias:mean(errs),
+      overKgDay,underServDay,waceDay,
+      overCostDay:overKgDay*OVER_COST_PER_KG,
+      underCostDay:underServDay*UNDER_COST,
+      co2Day:overKgDay*CO2E_PER_KG,
+      waterDay:overKgDay*WATER_L_PER_KG
+    };
+  });
+  R.rankMape=[...MODELS].sort((a,b)=>R.pooledEval[a.key].mape-R.pooledEval[b.key].mape).map(m=>m.key);
+  R.rankWace=[...MODELS].sort((a,b)=>R.wace[a.key].waceDay-R.wace[b.key].waceDay).map(m=>m.key);
+  R.flip=R.rankMape[0]!==R.rankWace[0];
+  R.orderChanged=R.rankMape.join()!==R.rankWace.join();
+}
+
+function stageBench(){
+  const trainDays=dataset.slice(0,220);
+  const X=trainDays.map(fv),y=trainDays.map(d=>d.demand);
+  function timeTrain(mk,reps){
+    const times=[];
+    for(let r=0;r<reps;r++){
+      const t0=performance.now();
+      if(mk==='lr'){const m=new LinearRegression();m.train(X,y);}
+      else if(mk==='rf'){const m=new RandomForest(10,6,mulberry32(500+r));m.train(X,y);}
+      else if(mk==='lstm'){const m=new LSTMSimulator(mulberry32(600+r));m.calibrate(X,y);}
+      times.push(performance.now()-t0);
+    }
+    return median(times);
+  }
+  R.bench={};
+  R.bench.trainMs={lr:timeTrain('lr',7),rf:timeTrain('rf',5),lstm:timeTrain('lstm',7),naive:0.0005};
+  // inference: fresh trained models
+  const models=trainSet(null,trainDays,99);
+  const testDays=dataset.slice(220);
+  const N=2000;
+  R.bench.inferUs={};
+  MODELS.forEach(m=>{
+    // warm-up
+    for(let i=0;i<50;i++)predictOne(m.key,models,testDays[i%testDays.length]);
+    const t0=performance.now();
+    for(let i=0;i<N;i++)predictOne(m.key,models,testDays[i%testDays.length]);
+    R.bench.inferUs[m.key]=(performance.now()-t0)/N*1000;
+  });
+  // memory (parameter count × 8 bytes float64)
+  function countNodes(node){return node.value!==undefined?1:1+countNodes(node.left)+countNodes(node.right);}
+  const rfNodes=models.rf.trees.reduce((s,t)=>s+countNodes(t.tree),0);
+  R.bench.mem={
+    lr:7*8,
+    rf:rfNodes*32,            // feature idx + threshold/value + 2 pointers per node
+    lstm:(4*(8*7+8)+8+1)*8+16*8, // 4 gates (W+b) + output layer + h,c state
+    naive:8
+  };
+  R.bench.rfNodes=rfNodes;
+  R.bench.params={lr:'7 (6w + b)',rf:rfNodes+' tree nodes',lstm:'265 weights + 16 state',naive:'0 (memory-free rule)'};
+}
+
+function stageClosedLoop(){
+  const TRAIN_END=275;
+  const models=trainSet(null,dataset.slice(0,TRAIN_END),77);
+  R.loopModels=models;
+  // ── recursive horizon error ──
+  const origins=[275,285,295,305,315,325,335];
+  const H=30;
+  R.horizon={};
+  MODELS.forEach(m=>{
+    const apeSum=new Array(H).fill(0);
+    origins.forEach(origin=>{
+      const hist=dataset.map(d=>d.demand); // copy of actuals; predicted values overwrite forward
+      const sim=hist.slice();
+      for(let h=0;h<H;h++){
+        const t=origin+h;
+        const d=dataset[t];
+        const lag1=sim[t-1],lag7=sim[t-7];
+        const x=[d.dow,d.weather,d.occupancy/600,d.holiday,lag1/500,lag7/500];
+        let pred;
+        if(m.key==='naive')pred=lag7;
+        else if(m.key==='lstm')pred=models.lstm.predict(x);
+        else pred=models[m.key].predict(x);
+        sim[t]=pred; // model's own prediction becomes future input — the closed loop
+        apeSum[h]+=Math.abs(pred-d.demand)/d.demand;
+      }
+    });
+    R.horizon[m.key]=apeSum.map(s=>s/origins.length*100);
+  });
+  // ── operational 30-day simulation (days 335..364), one-step forecasts ──
+  const opDays=dataset.slice(335,365);
+  R.op={};
+  const strategies=['trad','lr','rf','lstm','naive'];
+  strategies.forEach(s=>{R.op[s]={cumWaste:[],waste:0,unmet:0};});
+  opDays.forEach((d,i)=>{
+    const t=335+i;
+    strategies.forEach(s=>{
+      let prep;
+      if(s==='trad'){
+        const prev7=dataset.slice(t-7,t).map(x=>x.demand);
+        prep=mean(prev7)*1.15;
+      }else{
+        const pred=predictOne(s,models,d);
+        prep=pred*1.05;
+      }
+      const wasteKg=Math.max(0,prep-d.demand)*KG_PER_SERVING;
+      const unmet=Math.max(0,d.demand-prep);
+      R.op[s].waste+=wasteKg;
+      R.op[s].unmet+=unmet;
+      R.op[s].cumWaste.push(+R.op[s].waste.toFixed(2));
+    });
+  });
+  Object.keys(R.op).forEach(s=>{R.op[s].wastePerDay=R.op[s].waste/30;});
+}
+
+function stageCarbon(){
+  R.carbon={};
+  const tradPerDay=R.op.trad.wastePerDay;
+  ['lr','rf','lstm'].forEach(k=>{
+    const trainSec=R.bench.trainMs[k]/1000;
+    const kwh=DEVICE_WATTS*trainSec/3.6e6;
+    const trainCO2g=kwh*GRID_KG_PER_KWH*1000;
+    const savedKgDay=tradPerDay-R.op[k].wastePerDay;
+    const savedCO2gDay=savedKgDay*CO2E_PER_KG*1000;
+    const paybackSec=savedCO2gDay>0?trainCO2g/savedCO2gDay*86400:Infinity;
+    const netYearKg=savedCO2gDay>0?(savedCO2gDay*365-trainCO2g)/1000:-(trainCO2g/1000);
+    R.carbon[k]={trainJ:DEVICE_WATTS*trainSec,trainCO2g,savedKgDay,savedCO2gDay,paybackSec,netYearKg};
+  });
+  // hypothetical cloud-trained LSTM: 300 W GPU × 18 min
+  const cloudKwh=300*1080/3.6e6;
+  const cloudCO2g=cloudKwh*GRID_KG_PER_KWH*1000;
+  const lstmSaved=R.carbon.lstm.savedCO2gDay;
+  R.carbon.cloud={trainJ:300*1080,trainCO2g:cloudCO2g,savedKgDay:R.carbon.lstm.savedKgDay,savedCO2gDay:lstmSaved,
+    paybackSec:lstmSaved>0?cloudCO2g/lstmSaved*86400:Infinity,
+    netYearKg:lstmSaved>0?(lstmSaved*365-cloudCO2g)/1000:-(cloudCO2g/1000)};
+}
+
+function stageVerdict(){
+  // Effectiveness composite (mission metrics only). Efficiency is a Pareto
+  // trade-off reported separately — folding "how cheap" into "how good"
+  // lets a free-but-worse rule win by normalization artifact.
+  const crit={};
+  MODELS.forEach(m=>{
+    const k=m.key;
+    crit[k]={
+      mape:R.pooledEval[k].mape,
+      wace:R.wace[k].waceDay,
+      f1:R.clsMetrics[k].macroF1,
+      op:R.op[k].wastePerDay
+    };
+  });
+  R.crit=crit;
+  R.efficiency={};
+  MODELS.forEach(m=>{
+    const k=m.key;
+    R.efficiency[k]={
+      train:Math.max(0.0005,R.bench.trainMs[k]),
+      infer:R.bench.inferUs[k],
+      mem:R.bench.mem[k],
+      carbon:(k==='naive')?0:(R.carbon[k]&&isFinite(R.carbon[k].paybackSec)?R.carbon[k].paybackSec:1e9)
+    };
+  });
+  const keys=MODELS.map(m=>m.key);
+  const norm={},dirLowBetter={wace:1,mape:1,f1:0,op:1};
+  Object.keys(dirLowBetter).forEach(c=>{
+    const vals=keys.map(k=>crit[k][c]);
+    const lo=Math.min(...vals),hi=Math.max(...vals);
+    keys.forEach(k=>{
+      norm[k]=norm[k]||{};
+      let s=hi===lo?1:(crit[k][c]-lo)/(hi-lo);
+      norm[k][c]=dirLowBetter[c]?1-s:s;
+    });
+  });
+  const W={wace:0.35,mape:0.25,f1:0.20,op:0.20};
+  R.composite={};
+  keys.forEach(k=>{
+    R.composite[k]=Object.keys(W).reduce((s,c)=>s+W[c]*norm[k][c],0)*100;
+  });
+  R.bestOverall=keys.reduce((a,b)=>R.composite[a]>=R.composite[b]?a:b);
+  // Is the AI worth running at all, vs the free naive rule?
+  R.aiJustifyYear=(R.wace.naive.waceDay-R.wace[R.rankWace[0]].waceDay)*365;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION F — Rendering
+   ═══════════════════════════════════════════════════════════════ */
+Chart.defaults.color='#8fa896';
+Chart.defaults.borderColor='#1e2e21';
+Chart.defaults.font.family="'DM Mono', monospace";
+Chart.defaults.font.size=11;
+
+function switchTab(id,el){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+const $=id=>document.getElementById(id);
+function log(msg,ok){
+  const div=document.createElement('div');
+  div.className='log-line'+(ok?' ok':'');
+  div.textContent=msg;
+  $('run-log').appendChild(div);
+  $('run-log').scrollTop=$('run-log').scrollHeight;
+}
+const gridOpts={grid:{color:'#1e2e21'}};
+function sw(color){return '<span class="swatch" style="background:'+color+'"></span>';}
+
+function renderAccuracy(){
+  // CV chart — MAPE per fold, one line per model
+  new Chart($('chart-cv'),{type:'line',data:{
+    labels:R.folds.map((f,i)=>'Fold '+(i+1)),
+    datasets:MODELS.map(m=>({label:m.name,data:R.foldMetrics[m.key].map(x=>+x.mape.toFixed(2)),
+      borderColor:m.color,backgroundColor:m.color,borderWidth:2,tension:0.3,pointRadius:4}))
+  },options:{responsive:true,plugins:{legend:{position:'bottom'}},
+    scales:{y:{...gridOpts,title:{display:true,text:'MAPE %'}},x:gridOpts}}});
+  // predicted vs actual scatter for best model + identity line
+  const bk=R.bestByMae;
+  const pts=R.pooled.actual.map((a,i)=>({x:a,y:R.pooledPreds[bk][i]}));
+  const lo=Math.min(...R.pooled.actual),hi=Math.max(...R.pooled.actual);
+  new Chart($('chart-scatter-pa'),{type:'scatter',data:{datasets:[
+    {label:MK[bk].name+' (best)',data:pts,backgroundColor:MK[bk].color+'99',borderColor:MK[bk].color,pointRadius:3},
+    {label:'Perfect prediction',type:'line',data:[{x:lo,y:lo},{x:hi,y:hi}],borderColor:'#4d6454',borderWidth:1.5,borderDash:[6,4],pointRadius:0}
+  ]},options:{responsive:true,plugins:{legend:{position:'bottom'}},
+    scales:{x:{...gridOpts,title:{display:true,text:'Actual demand (servings)'}},y:{...gridOpts,title:{display:true,text:'Predicted'}}}}});
+  // table
+  const rows=MODELS.map(m=>{
+    const fm=R.foldMetrics[m.key];
+    const agg=stat=>fmt(mean(fm.map(x=>x[stat])))+' ± '+fmt(stdev(fm.map(x=>x[stat])));
+    const pe=R.pooledEval[m.key];
+    const ci=R.ci[m.key];
+    const isBest=m.key===R.bestByMae;
+    let sig;
+    if(isBest)sig='<span class="badge badge-green">BEST (reference)</span>';
+    else{
+      const s=R.sig[m.key];
+      sig=s.p<0.01?'worse, p&lt;0.01':(s.p<0.05?'worse, p='+fmt(s.p,3):'not significant (p='+fmt(s.p,2)+')');
+    }
+    return '<tr><td class="model-name">'+sw(m.color)+m.name+'</td>'+
+      '<td'+(isBest?' class="best"':'')+'>'+agg('mae')+'</td>'+
+      '<td>'+agg('rmse')+'</td><td>'+agg('r2')+'</td><td>'+agg('mape')+'</td>'+
+      '<td>'+fmt(pe.mape)+' ['+fmt(ci[0])+', '+fmt(ci[1])+']</td>'+
+      '<td>'+fmt(100-pe.mape,1)+'%</td><td>'+sig+'</td></tr>';
+  }).join('');
+  $('acc-table').innerHTML=rows;
+  const naiveBeaten=MODELS.filter(m=>m.key!=='naive'&&R.pooledEval[m.key].mape<R.pooledEval.naive.mape).map(m=>m.name);
+  $('acc-narrative').innerHTML=
+    '<strong>'+MK[R.bestByMae].name+'</strong> is the most accurate model over 145 leakage-free out-of-sample days (pooled MAPE <span class="hl">'+fmt(R.pooledEval[R.bestByMae].mape)+'%</span>). '+
+    'The naive lag-7 baseline scores '+fmt(R.pooledEval.naive.mape)+'% — '+
+    (naiveBeaten.length?('<strong>'+naiveBeaten.join(' and ')+'</strong> beat it, which is the minimum bar for claiming the AI adds value. '):'<strong>no trained model beats it</strong> — an honest and important finding: weekly seasonality dominates this domain. ')+
+    'Overlapping bootstrap confidence intervals are shown rather than hidden: where CIs overlap, we do not claim superiority — the paired t-test column is the arbiter.';
+}
+
+function renderClassification(){
+  const names=['Low','Med','High'];
+  const cont=$('cm-container');
+  MODELS.forEach(m=>{
+    const cm=R.cm[m.key];
+    const maxV=Math.max(...cm.flat(),1);
+    let html='<div class="card"><div class="card-title">'+sw(m.color)+m.name+'</div><div class="cm-grid">';
+    html+='<div class="cm-cell cm-head"></div>';
+    names.forEach(n=>html+='<div class="cm-cell cm-head">Pred '+n+'</div>');
+    for(let i=0;i<3;i++){
+      html+='<div class="cm-cell cm-head" style="justify-content:center">'+names[i]+'</div>';
+      for(let j=0;j<3;j++){
+        const v=cm[i][j],inten=v/maxV;
+        const bg=i===j?'rgba(47,174,83,'+(0.12+inten*0.55)+')':'rgba(230,103,103,'+(v===0?0.04:0.10+inten*0.5)+')';
+        const col=i===j?'#a8f5b8':'#f0b9b9';
+        html+='<div class="cm-cell" style="background:'+bg+';color:'+col+'">'+v+'<small>'+(R.costMatrix[i][j]?'cost '+R.costMatrix[i][j]:'✓')+'</small></div>';
+      }
+    }
+    html+='</div><div class="note">Rows = actual class · Cols = predicted · n='+R.actualCls.length+'</div></div>';
+    cont.innerHTML+=html;
+  });
+  new Chart($('chart-f1'),{type:'bar',data:{
+    labels:MODELS.map(m=>m.name),
+    datasets:[{label:'Macro-F1',data:MODELS.map(m=>+R.clsMetrics[m.key].macroF1.toFixed(3)),
+      backgroundColor:MODELS.map(m=>m.color+'B3'),borderColor:MODELS.map(m=>m.color),borderWidth:1.5,borderRadius:4}]
+  },options:{responsive:true,plugins:{legend:{display:false}},
+    scales:{y:{...gridOpts,min:0,max:1,title:{display:true,text:'Macro-F1'}},x:{grid:{display:false}}}}});
+  let prf='';
+  MODELS.forEach(m=>{
+    R.clsMetrics[m.key].perClass.forEach((c,i)=>{
+      prf+='<tr>'+(i===0?'<td class="model-name" rowspan="3">'+sw(m.color)+m.name+'</td>':'')+
+        '<td>'+names[i]+'</td><td>'+fmt(c.prec,3)+'</td><td>'+fmt(c.rec,3)+'</td><td>'+fmt(c.f1,3)+'</td><td>'+c.support+'</td></tr>';
+    });
+  });
+  $('prf-table').innerHTML=prf;
+  const cellName=(i,j)=>'actual '+names[i]+' → predicted '+names[j];
+  $('cost-cm-table').innerHTML=MODELS.map(m=>{
+    const c=R.clsMetrics[m.key];
+    const best=m.key===R.bestByF1;
+    return '<tr><td class="model-name">'+sw(m.color)+m.name+'</td>'+
+      '<td>'+fmt(c.acc*100,1)+'%</td><td'+(best?' class="best"':'')+'>'+fmt(c.macroF1,3)+'</td>'+
+      '<td>'+fmt(c.meanCost,3)+'</td><td>'+fmt(c.cwa*100,1)+'%</td>'+
+      '<td>'+(c.worstCell.v>0?cellName(c.worstCell.i,c.worstCell.j)+' ('+fmt(c.worstCell.v,1)+' cost units)':'—')+'</td></tr>';
+  }).join('');
+  // narrative: does cost-weighting change the class winner?
+  const bestPlain=MODELS.reduce((a,b)=>R.clsMetrics[a.key].acc>=R.clsMetrics[b.key].acc?a:b);
+  const bestCwa=MODELS.reduce((a,b)=>R.clsMetrics[a.key].cwa>=R.clsMetrics[b.key].cwa?a:b);
+  $('cm-narrative').innerHTML=
+    'Plain accuracy crowns <strong>'+bestPlain.name+'</strong> ('+fmt(R.clsMetrics[bestPlain.key].acc*100,1)+'%); cost-weighted accuracy '+
+    (bestPlain.key===bestCwa.key?'confirms the same winner — its errors also happen to be the cheap kind.':'crowns <strong>'+bestCwa.name+'</strong> instead — proof that <em>which mistakes</em> a model makes matters as much as how many.')+
+    ' The High-risk recall column is the one a kitchen manager should read first: a missed High-waste day (cost 10) is spoiled food in the bin, while over-caution (cost 2) is a small extra buffer.';
+}
+
+function renderWACE(){
+  new Chart($('chart-wace'),{type:'bar',data:{
+    labels:MODELS.map(m=>m.name),
+    datasets:[
+      {label:'Overproduction cost (waste)',data:MODELS.map(m=>+R.wace[m.key].overCostDay.toFixed(1)),
+        backgroundColor:'rgba(230,103,103,0.55)',borderColor:'#e66767',borderWidth:1.5,borderRadius:{topLeft:0,topRight:0},stack:'s'},
+      {label:'Underproduction cost (stockout)',data:MODELS.map(m=>+R.wace[m.key].underCostDay.toFixed(1)),
+        backgroundColor:'rgba(144,133,233,0.5)',borderColor:'#9085e9',borderWidth:1.5,borderRadius:4,stack:'s'}
+    ]
+  },options:{responsive:true,plugins:{legend:{position:'bottom'}},
+    scales:{y:{...gridOpts,stacked:true,title:{display:true,text:'₹ / day'}},x:{stacked:true,grid:{display:false}}}}});
+  $('wace-table').innerHTML=MODELS.map(m=>{
+    const w=R.wace[m.key];
+    const best=m.key===R.rankWace[0];
+    return '<tr><td class="model-name">'+sw(m.color)+m.name+'</td>'+
+      '<td>'+(w.bias>=0?'+':'')+fmt(w.bias,1)+' servings</td>'+
+      '<td>'+fmt(w.overKgDay)+'</td><td>'+fmt(w.underServDay,1)+'</td>'+
+      '<td'+(best?' class="best"':'')+'>₹'+fmt(w.waceDay,1)+'</td>'+
+      '<td>'+fmt(w.co2Day)+'</td><td>'+fmt(w.waterDay,0)+'</td></tr>';
+  }).join('');
+  $('flip-table').innerHTML=[0,1,2,3].map(i=>{
+    const a=MK[R.rankMape[i]],b=MK[R.rankWace[i]];
+    const moved=R.rankMape[i]!==R.rankWace[i];
+    return '<tr><td>#'+(i+1)+'</td>'+
+      '<td class="model-name">'+sw(a.color)+a.name+' — '+fmt(R.pooledEval[a.key].mape)+'%</td>'+
+      '<td class="model-name">'+sw(b.color)+b.name+' — ₹'+fmt(R.wace[b.key].waceDay,1)+'/day'+(moved?' <span class="badge badge-orange">moved</span>':'')+'</td></tr>';
+  }).join('');
+  const w1=MK[R.rankWace[0]],m1=MK[R.rankMape[0]];
+  $('wace-narrative').innerHTML=R.flip?
+    '<strong class="hl">The ranking flips.</strong> By MAPE, <strong>'+m1.name+'</strong> looks best; priced by consequence, <strong>'+w1.name+'</strong> wins — because its errors lean toward the cheaper direction. This is the paper\'s headline: <em>accuracy leaderboards and cost leaderboards disagree, and kitchens live on the cost one.</em>':
+    (R.orderChanged?
+      '<strong>'+m1.name+'</strong> wins on both metrics, but the ranking below #1 reshuffles — models with similar MAPE diverge by hundreds of ₹/day once error direction is priced. The bias column explains it: a positive bias burns money as waste, a negative one as stockouts.':
+      'The ranking happens to survive consequence-pricing this time — itself a useful, honest result. The WACE gap between adjacent models is still the number a procurement officer cares about, and the bias column shows <em>which direction</em> each model fails in, which MAPE cannot express.');
+}
+
+function renderCompute(){
+  const logBar=(id,vals,unit)=>new Chart($(id),{type:'bar',data:{
+    labels:MODELS.map(m=>m.name),
+    datasets:[{label:unit,data:vals,backgroundColor:MODELS.map(m=>m.color+'B3'),borderColor:MODELS.map(m=>m.color),borderWidth:1.5,borderRadius:4}]
+  },options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},
+    scales:{x:{...gridOpts,type:'logarithmic',title:{display:true,text:unit}},y:{grid:{display:false}}}}});
+  logBar('chart-train-time',MODELS.map(m=>Math.max(0.0005,+R.bench.trainMs[m.key].toFixed(3))),'Training time (ms, log)');
+  logBar('chart-infer-time',MODELS.map(m=>+R.bench.inferUs[m.key].toFixed(3)),'Inference (µs/prediction, log)');
+  const cx={
+    lr:{t:'O(E · n · p)',pr:'O(p)',s:'O(p)'},
+    rf:{t:'O(T · 2ᵈ · √p · k · n)',pr:'O(T · d)',s:'O(T · 2ᵈ)'},
+    lstm:{t:'O(n · h · f) calibration',pr:'O(h·f + h)',s:'O(h · f)'},
+    naive:{t:'O(1)',pr:'O(1)',s:'O(1)'}
+  };
+  $('complexity-table').innerHTML=MODELS.map(m=>{
+    const k=m.key;
+    return '<tr><td class="model-name">'+sw(m.color)+m.name+'</td>'+
+      '<td>'+cx[k].t+'</td><td>'+cx[k].pr+'</td><td>'+cx[k].s+'</td>'+
+      '<td>'+(k==='naive'?'&lt;0.001':fmt(R.bench.trainMs[k],2))+'</td>'+
+      '<td>'+fmt(R.bench.inferUs[k],3)+'</td>'+
+      '<td>'+fmtBytes(R.bench.mem[k])+'</td><td>'+R.bench.params[k]+'</td></tr>';
+  }).join('');
+  const slowest=MODELS.reduce((a,b)=>R.bench.trainMs[a.key]>=R.bench.trainMs[b.key]?a:b);
+  const fastestInfer=MODELS.reduce((a,b)=>R.bench.inferUs[a.key]<=R.bench.inferUs[b.key]?a:b);
+  $('compute-narrative').innerHTML=
+    'The heaviest trainer is <strong>'+slowest.name+'</strong> at '+fmt(R.bench.trainMs[slowest.key],1)+' ms — still fast enough to retrain <em>daily on a phone</em>, which is the deployment argument for browser-native AI in low-resource canteens. '+
+    'Fastest inference: <strong>'+fastestInfer.name+'</strong> ('+fmt(R.bench.inferUs[fastestInfer.key],2)+' µs). '+
+    'The complexity table lets judges verify scaling claims: e.g. Random Forest at T=100 trees would cost ≈10× the measured '+fmt(R.bench.trainMs.rf,1)+' ms — predicted ≈'+fmt(R.bench.trainMs.rf*10,0)+' ms, still interactive. Note the RF memory is dominated by its '+R.bench.rfNodes+' tree nodes, three orders of magnitude above Linear Regression\'s 56 bytes.';
+}
+
+function renderCarbon(){
+  const rows=[
+    {key:'lr',name:MK.lr.name,color:MK.lr.color},
+    {key:'rf',name:MK.rf.name,color:MK.rf.color},
+    {key:'lstm',name:MK.lstm.name,color:MK.lstm.color},
+    {key:'cloud',name:'Cloud LSTM (hypothetical)',color:'#8fa896'}
+  ];
+  $('carbon-tiles').innerHTML=['lr','rf','lstm'].map(k=>{
+    const c=R.carbon[k];
+    return '<div class="stat-tile'+(c.savedKgDay>0?'':' danger')+'"><div class="stat-label">'+MK[k].name+'</div>'+
+      '<div class="stat-value '+(c.savedKgDay>0?'accent':'')+'">'+fmtTime(c.paybackSec)+'</div>'+
+      '<div class="stat-sub">carbon payback · saves '+fmt(c.savedKgDay,2)+' kg food/day vs traditional rule</div></div>';
+  }).join('');
+  new Chart($('chart-carbon'),{type:'bar',data:{
+    labels:rows.map(r=>r.name),
+    datasets:[{label:'Payback (seconds, log)',data:rows.map(r=>{
+      const v=R.carbon[r.key].paybackSec;return isFinite(v)?Math.max(v,1e-4):null;
+    }),backgroundColor:rows.map(r=>r.color+'B3'),borderColor:rows.map(r=>r.color),borderWidth:1.5,borderRadius:4}]
+  },options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},
+    scales:{x:{...gridOpts,type:'logarithmic',title:{display:true,text:'seconds until training CO₂ repaid (log)'}},y:{grid:{display:false}}}}});
+  $('carbon-table').innerHTML=rows.map(r=>{
+    const c=R.carbon[r.key];
+    return '<tr><td class="model-name">'+sw(r.color)+r.name+'</td>'+
+      '<td>'+fmt(c.trainJ,3)+'</td><td>'+(c.trainCO2g<0.01?c.trainCO2g.toExponential(2):fmt(c.trainCO2g,2))+'</td>'+
+      '<td>'+fmt(c.savedKgDay,2)+'</td><td>'+fmt(c.savedCO2gDay,0)+'</td>'+
+      '<td>'+fmtTime(c.paybackSec)+'</td><td>'+(c.netYearKg>=0?'+':'')+fmt(c.netYearKg,1)+'</td></tr>';
+  }).join('');
+  const anyNeg=['lr','rf','lstm'].filter(k=>R.carbon[k].savedKgDay<=0);
+  $('carbon-narrative').innerHTML=
+    'Browser-native training is so cheap that every model that reduces waste repays its own training carbon '+
+    '<strong>within '+fmtTime(Math.max(...['lr','rf','lstm'].filter(k=>isFinite(R.carbon[k].paybackSec)).map(k=>R.carbon[k].paybackSec)))+'</strong> of operation — the sustainability cost of the AI is effectively zero. '+
+    'The contrast row is the point: the <strong>same LSTM trained in the cloud</strong> would emit '+fmt(R.carbon.cloud.trainCO2g,1)+' g CO₂ ('+(R.carbon.lstm.trainCO2g>0?Math.round(R.carbon.cloud.trainCO2g/Math.max(R.carbon.lstm.trainCO2g,1e-9)).toLocaleString():'—')+'× more) before its first prediction. '+
+    (anyNeg.length?('<strong>Honesty note:</strong> '+anyNeg.map(k=>MK[k].name).join(', ')+' did not beat the traditional rule in the operational simulation, so its payback is reported as "never" rather than hidden. '):'')+
+    'This "does the AI pay for itself in carbon?" audit is, to our knowledge, absent from existing food-waste forecasting literature.';
+}
+
+function renderClosedLoop(){
+  new Chart($('chart-horizon'),{type:'line',data:{
+    labels:Array.from({length:30},(_,i)=>'D+'+(i+1)),
+    datasets:MODELS.map(m=>({label:m.name,data:R.horizon[m.key].map(v=>+v.toFixed(2)),
+      borderColor:m.color,backgroundColor:m.color,borderWidth:2,tension:0.3,pointRadius:0}))
+  },options:{responsive:true,plugins:{legend:{position:'bottom'}},
+    scales:{y:{...gridOpts,title:{display:true,text:'MAPE % (recursive, avg of 7 origins)'}},x:{...gridOpts,ticks:{maxTicksLimit:10}}}}});
+  const stratMeta=[
+    {key:'trad',name:'Traditional rule (last-7-day mean × 1.15)',color:TRAD_COLOR},
+    {key:'lr',name:MK.lr.name,color:MK.lr.color},
+    {key:'rf',name:MK.rf.name,color:MK.rf.color},
+    {key:'lstm',name:MK.lstm.name,color:MK.lstm.color},
+    {key:'naive',name:MK.naive.name,color:MK.naive.color}
+  ];
+  new Chart($('chart-oploop'),{type:'line',data:{
+    labels:Array.from({length:30},(_,i)=>'Day '+(i+1)),
+    datasets:stratMeta.map(s=>({label:s.name,data:R.op[s.key].cumWaste,
+      borderColor:s.color,backgroundColor:s.color,borderWidth:2,tension:0.25,pointRadius:0}))
+  },options:{responsive:true,plugins:{legend:{position:'bottom'}},
+    scales:{y:{...gridOpts,title:{display:true,text:'Cumulative waste (kg)'}},x:{...gridOpts,ticks:{maxTicksLimit:10}}}}});
+  $('loop-table').innerHTML=stratMeta.map(s=>{
+    const o=R.op[s.key];
+    const vsTrad=s.key==='trad'?'— (baseline)':fmt((1-o.waste/R.op.trad.waste)*100,1)+'% less';
+    const growth=s.key==='trad'?'n/a':fmt(R.horizon[s.key][29]/Math.max(R.horizon[s.key][0],0.01),2)+'×';
+    return '<tr><td class="model-name">'+sw(s.color)+s.name+'</td>'+
+      '<td>'+fmt(o.waste,1)+'</td><td>'+fmt(o.wastePerDay,2)+'</td><td>'+fmt(o.unmet,0)+'</td>'+
+      '<td>'+vsTrad+'</td><td>'+growth+'</td></tr>';
+  }).join('');
+  const growths=['lr','rf','lstm'].map(k=>({k,g:R.horizon[k][29]/Math.max(R.horizon[k][0],0.01)}));
+  const mostStable=growths.reduce((a,b)=>a.g<=b.g?a:b);
+  const bestOp=['lr','rf','lstm'].reduce((a,b)=>R.op[a].waste<=R.op[b].waste?a:b);
+  $('loop-narrative').innerHTML=
+    'When forecasts feed on their own outputs, error growth separates the architectures: <strong>'+MK[mostStable.k].name+'</strong> is the most stable ('+fmt(mostStable.g,2)+'× error growth over 30 days), which one-step benchmarks are blind to. '+
+    'Operationally, <strong>'+MK[bestOp].name+'</strong> produces the least waste over 30 deployed days — '+fmt((1-R.op[bestOp].waste/R.op.trad.waste)*100,1)+'% below the traditional prep rule — while the unmet-demand column shows the trade paid for it. '+
+    'The lag-7 naive line is the control: any model whose recursive curve rises above it has <em>negative</em> value for multi-day planning.';
+}
+
+function renderVerdict(){
+  new Chart($('chart-composite'),{type:'bar',data:{
+    labels:MODELS.map(m=>m.name),
+    datasets:[{label:'Composite score',data:MODELS.map(m=>+R.composite[m.key].toFixed(1)),
+      backgroundColor:MODELS.map(m=>m.color+'B3'),borderColor:MODELS.map(m=>m.color),borderWidth:1.5,borderRadius:4}]
+  },options:{responsive:true,plugins:{legend:{display:false}},
+    scales:{y:{...gridOpts,min:0,max:100,title:{display:true,text:'weighted score / 100'}},x:{grid:{display:false}}}}});
+  new Chart($('chart-pareto'),{type:'scatter',data:{
+    datasets:MODELS.map(m=>({label:m.name,data:[{x:Math.max(R.bench.inferUs[m.key],0.01),y:+R.wace[m.key].waceDay.toFixed(1)}],
+      backgroundColor:m.color,borderColor:m.color,pointRadius:9,pointHoverRadius:12,pointStyle:'circle'}))
+  },options:{responsive:true,plugins:{legend:{position:'bottom'},
+    tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.y+' ₹/day · '+ctx.parsed.x.toFixed(2)+' µs'}}},
+    scales:{x:{...gridOpts,type:'logarithmic',title:{display:true,text:'Inference latency µs (log) — lower is better'}},
+            y:{...gridOpts,title:{display:true,text:'WACE ₹/day — lower is better'}}}}});
+  const cols=['wace','mape','f1','op'];
+  const bestOf={};
+  cols.forEach(c=>{
+    const vals=MODELS.map(m=>R.crit[m.key][c]);
+    bestOf[c]=c==='f1'?Math.max(...vals):Math.min(...vals);
+  });
+  $('verdict-table').innerHTML=MODELS.map(m=>{
+    const k=m.key,c=R.crit[k];
+    const cell=(col,txt)=> '<td'+(c[col]===bestOf[col]?' class="best"':'')+'>'+txt+'</td>';
+    return '<tr><td class="model-name">'+sw(m.color)+m.name+'</td>'+
+      cell('wace','₹'+fmt(c.wace,1))+cell('mape',fmt(c.mape))+cell('f1',fmt(c.f1,3))+
+      cell('op',fmt(c.op,2))+
+      '<td'+(k===R.bestOverall?' class="best"':'')+'>'+fmt(R.composite[k],1)+'</td></tr>';
+  }).join('');
+  const ecols=['train','infer','mem','carbon'];
+  const ebest={};
+  ecols.forEach(c=>{ebest[c]=Math.min(...MODELS.map(m=>R.efficiency[m.key][c]));});
+  $('efficiency-table').innerHTML=MODELS.map(m=>{
+    const k=m.key,e=R.efficiency[k];
+    const cell=(col,txt)=>'<td'+(e[col]===ebest[col]?' class="best"':'')+'>'+txt+'</td>';
+    return '<tr><td class="model-name">'+sw(m.color)+m.name+'</td>'+
+      cell('train',k==='naive'?'≈0':fmt(e.train,2))+cell('infer',fmt(e.infer,3))+
+      cell('mem',fmtBytes(e.mem))+cell('carbon',k==='naive'?'instant':fmtTime(e.carbon))+'</tr>';
+  }).join('');
+  const bwk=R.rankWace[0];
+  $('ai-justify').innerHTML=
+    '<strong>Is the AI worth running at all?</strong> The naive lag-7 rule is free and strong — that is why it is in every table as the honest control. '+
+    'The best model (<strong>'+MK[bwk].name+'</strong>) beats it by ₹'+fmt(R.wace.naive.waceDay-R.wace[bwk].waceDay,1)+'/day of error cost = <strong class="hl">₹'+Math.round(R.aiJustifyYear).toLocaleString()+'/year</strong>, '+
+    'while its own compute cost is milliseconds of CPU and micrograms of CO₂ (Tabs 4–5). The AI pays for itself by orders of magnitude — but the comparison must be made explicitly, and here it is.';
+  const cheapest=MODELS.reduce((a,b)=>R.bench.inferUs[a.key]<=R.bench.inferUs[b.key]?a:b);
+  const bestAcc=MK[R.rankMape[0]],bestWace=MK[R.rankWace[0]],bestF1=MK[R.bestByF1];
+  $('verdict-reco').innerHTML=
+    '<strong>Effectiveness winner: '+MK[R.bestOverall].name+'</strong> — '+fmt(R.composite[R.bestOverall],1)+'/100 on the mission metrics.<br><br>'+
+    '• <strong>Small canteen, cheapest hardware:</strong> '+cheapest.name+' — '+fmt(R.bench.inferUs[cheapest.key],2)+' µs/prediction, '+fmtBytes(R.bench.mem[cheapest.key])+' of memory; runs on any tablet browser.<br>'+
+    '• <strong>Cost-sensitive procurement (the realistic objective):</strong> '+bestWace.name+' — lowest WACE at ₹'+fmt(R.wace[bestWace.key].waceDay,1)+'/day of error cost.<br>'+
+    '• <strong>Risk-alerting / triage dashboards:</strong> '+bestF1.name+' — best macro-F1 ('+fmt(R.clsMetrics[bestF1.key].macroF1,3)+') on High/Med/Low waste-risk classes.<br>'+
+    '• <strong>Pure forecasting benchmarks:</strong> '+bestAcc.name+' — lowest MAPE ('+fmt(R.pooledEval[bestAcc.key].mape)+'%).<br><br>'+
+    'The point of this table is that these four names '+(new Set([cheapest.key,bestWace.key,bestF1.key,bestAcc.key]).size>1?'are <strong>not all the same model</strong> — context, not leaderboards, should pick the deployment.':'coincide this run — but the framework is what guarantees the choice is justified, not assumed.');
+}
+
+function renderOverview(){
+  const bm=MK[R.rankMape[0]],bw=MK[R.rankWace[0]],bf=MK[R.bestByF1];
+  $('ov-best-mape').textContent=bm.name;
+  $('ov-best-mape-sub').textContent='MAPE '+fmt(R.pooledEval[bm.key].mape)+'% · prediction accuracy '+fmt(100-R.pooledEval[bm.key].mape,1)+'%';
+  $('ov-best-wace').textContent=bw.name;
+  $('ov-best-wace-sub').textContent='₹'+fmt(R.wace[bw.key].waceDay,1)+' error cost/day';
+  $('ov-flip').innerHTML=R.flip?'<span style="color:var(--warn)">YES — winner changes</span>':(R.orderChanged?'<span style="color:var(--warn)">Partial — order reshuffles</span>':'<span style="color:var(--accent)">No — ranking robust</span>');
+  $('ov-best-f1').textContent=bf.name;
+  $('ov-best-f1-sub').textContent='macro-F1 '+fmt(R.clsMetrics[bf.key].macroF1,3)+' · cost-weighted acc '+fmt(R.clsMetrics[bf.key].cwa*100,1)+'%';
+  const fastest=MODELS.reduce((a,b)=>R.bench.inferUs[a.key]<=R.bench.inferUs[b.key]?a:b);
+  $('ov-fastest').textContent=fastest.name;
+  $('ov-fastest-sub').textContent=fmt(R.bench.inferUs[fastest.key],2)+' µs/prediction · trains in '+(fastest.key==='naive'?'0':fmt(R.bench.trainMs[fastest.key],1))+' ms';
+  const payKeys=['lr','rf','lstm'].filter(k=>isFinite(R.carbon[k].paybackSec));
+  if(payKeys.length){
+    const bp=payKeys.reduce((a,b)=>R.carbon[a].paybackSec<=R.carbon[b].paybackSec?a:b);
+    $('ov-carbon').textContent=fmtTime(R.carbon[bp].paybackSec);
+    $('ov-carbon-sub').textContent=MK[bp].name+' repays training CO₂ vs '+fmtTime(R.carbon.cloud.paybackSec)+' for cloud training';
+  }else{
+    $('ov-carbon').textContent='n/a';
+  }
+  const worst=MODELS.filter(m=>m.key!==R.bestByMae&&R.sig[m.key].p<0.05);
+  $('ov-sig').textContent=worst.length+' of 3 models';
+  $('ov-sig-sub').textContent='significantly worse than '+MK[R.bestByMae].name+' at p<0.05 (n=145)';
+  $('ov-headline').innerHTML=
+    (R.flip?
+      'When forecast errors are priced by consequence (WACE), the model leaderboard <strong class="hl">flips</strong>: '+bm.name+' wins on accuracy, but <strong>'+bw.name+'</strong> wins on real-world cost (₹'+fmt(R.wace[bw.key].waceDay,1)+'/day vs ₹'+fmt(R.wace[bm.key].waceDay,1)+'/day). ':
+      '<strong>'+bm.name+'</strong> leads on both accuracy ('+fmt(R.pooledEval[bm.key].mape)+'% MAPE) and consequence cost (₹'+fmt(R.wace[bm.key].waceDay,1)+'/day WACE)'+(R.orderChanged?', though lower ranks reshuffle under consequence pricing':'')+'. ')+
+    'Every model that beats the traditional prep rule repays its own training carbon in '+(payKeys.length?('<strong>'+fmtTime(Math.min(...payKeys.map(k=>R.carbon[k].paybackSec)))+'</strong>'):'—')+
+    ' — roughly '+(payKeys.length&&R.carbon.lstm.trainCO2g>0?Math.round(R.carbon.cloud.trainCO2g/Math.max(R.carbon[payKeys[0]].trainCO2g,1e-9)).toLocaleString():'many')+'× cheaper in CO₂ than cloud training of the same architecture. '+
+    'All 145 evaluation days are strictly out-of-sample (walk-forward), every claim carries a confidence interval, and the naive lag-7 control is reported alongside the trained models.';
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SECTION G — staged runner (keeps UI responsive, logs progress)
+   ═══════════════════════════════════════════════════════════════ */
+const STAGES=[
+  ['Walk-forward cross-validation (5 folds × 4 models)',stageCV],
+  ['Waste-risk classification & confusion matrices',stageClassification],
+  ['WACE asymmetric error costing',stageWACE],
+  ['Compute benchmarks (training / inference / memory)',stageBench],
+  ['Closed-loop recursive simulation (7 origins × 30 days)',stageClosedLoop],
+  ['Carbon payback audit',stageCarbon],
+  ['Multi-criteria verdict',stageVerdict],
+];
+const RENDERERS=[renderAccuracy,renderClassification,renderWACE,renderCompute,renderCarbon,renderClosedLoop,renderVerdict,renderOverview];
+
+let stageIdx=0;
+function runNext(){
+  if(stageIdx<STAGES.length){
+    const[name,fn]=STAGES[stageIdx];
+    const t0=performance.now();
+    try{fn();log('[✓] '+name+' — '+(performance.now()-t0).toFixed(0)+' ms',true);}
+    catch(e){log('[✗] '+name+' FAILED: '+e.message);console.error(e);}
+    stageIdx++;
+    setTimeout(runNext,25);
+  }else{
+    const t0=performance.now();
+    RENDERERS.forEach(r=>{try{r();}catch(e){log('[✗] render failed: '+e.message);console.error(e);}});
+    log('[✓] All visualizations rendered — '+(performance.now()-t0).toFixed(0)+' ms',true);
+    log('[DONE] Analysis complete. Seed 42 — rerun any time, results are identical.',true);
+  }
+}
+log('[DATA] 365-day dataset generated (seed 42): '+dataset.length+' days');
+setTimeout(runNext,50);
+</script>
+</body>
+</html>

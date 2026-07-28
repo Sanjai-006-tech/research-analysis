@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Seed Robustness — FoodWaste AI</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<nav class="site-nav">
+  <a class="brand" href="index.html">FoodWaste <em>AI</em> · Research Suite</a>
+  <div class="links">
+    <a href="index.html" data-page="home">Home</a>
+    <a href="analysis.html" data-page="lab">Analysis Lab</a>
+    <a href="wace-lab.html" data-page="wace">WACE Lab</a>
+    <a href="robustness.html" data-page="robust">Robustness</a>
+    <a href="deploy-sim.html" data-page="deploy">Deployment Sim</a>
+  </div>
+  <span class="nav-status" id="nav-status">…</span>
+</nav>
+
+<main class="page">
+  <div class="page-header">
+    <h1>Multi-Seed <em>Robustness Sweep</em></h1>
+    <p>"Is seed 42 cherry-picked?" — the question every judge should ask about any seeded study. Answer it in front of them: this page regenerates the entire synthetic world with N different seeds and re-runs the full walk-forward cross-validation (5 folds × 4 models) in each. A conclusion that only holds in one universe is an anecdote; one that holds in thirty is a finding.</p>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <div class="card-title">Sweep Controls</div>
+      <div class="control-group"><div class="control-label">Number of seeds (universes) <span class="control-value" id="v-n">10</span></div><input type="range" min="3" max="30" step="1" value="10" id="s-n" oninput="document.getElementById('v-n').textContent=this.value"></div>
+      <button class="btn btn-primary" id="go-btn" onclick="runSweep()" style="width:100%;justify-content:center">Run robustness sweep</button>
+      <div style="margin:14px 0 6px"><div class="progress-track"><div class="progress-fill" id="prog"></div></div></div>
+      <div class="note" id="status">Each seed = full dataset regeneration + 20 model trainings + 145-day out-of-sample evaluation. All in your browser.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Winner Tally — who is best, universe by universe?</div>
+      <div class="chart-box"><canvas id="chart-tally" height="210"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-4" style="margin-bottom:20px">
+    <div class="stat-tile"><div class="stat-label">Accuracy winner (MAPE)</div><div class="stat-value accent" id="t-acc">—</div><div class="stat-sub" id="t-acc-sub">across completed universes</div></div>
+    <div class="stat-tile warn"><div class="stat-label">Consequence winner (WACE)</div><div class="stat-value warn" id="t-wace">—</div><div class="stat-sub" id="t-wace-sub">default cost constants</div></div>
+    <div class="stat-tile"><div class="stat-label">Naive beaten (accuracy)</div><div class="stat-value" id="t-naive">—</div><div class="stat-sub">universes where a trained model beats lag-7</div></div>
+    <div class="stat-tile neutral"><div class="stat-label">Universes completed</div><div class="stat-value" id="t-done">0</div><div class="stat-sub" id="t-time">—</div></div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <div class="card-title">Pooled MAPE per Universe (each line = one model across seeds)</div>
+      <div class="chart-box"><canvas id="chart-mape" height="230"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Distribution Summary</div>
+      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Model</th><th>MAPE mean</th><th>MAPE min–max</th><th>WACE mean ₹/day</th><th>Wins (MAPE)</th><th>Wins (WACE)</th></tr></thead><tbody id="dist-table"><tr><td colspan="6" style="text-align:center;color:var(--text3)">run the sweep</td></tr></tbody></table></div>
+      <div class="narrative" id="verdict" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">What this proves</div>
+    <div class="narrative">
+      Single-split, single-seed evaluations — the norm in student ML projects — cannot distinguish a real effect from luck.
+      This sweep is a poor man's Monte Carlo over <em>worlds</em> rather than over noise within one world: every universe has different weather, different holidays' interaction with weekdays, different noise draws. If the same model tops both the accuracy and the consequence tally across universes, the recommendation is a property of the <strong>method</strong>, not of the seed. That is the difference between a demo and research.
+    </div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="engine.js"></script>
+<script>
+'use strict';
+FW.initNav('robust');
+Chart.defaults.color = '#8fa896';
+Chart.defaults.borderColor = '#1e2e21';
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size = 11;
+const $ = id => document.getElementById(id);
+const KEYS = ['lr', 'rf', 'lstm', 'naive'];
+const gridOpts = { grid: { color: '#1e2e21' } };
+
+let tallyChart = null, mapeChart = null;
+let results = [];
+
+function runSweep() {
+  const N = +$('s-n').value;
+  const btn = $('go-btn');
+  btn.disabled = true;
+  results = [];
+  const t0 = performance.now();
+  let i = 0;
+
+  function step() {
+    const seed = i === 0 ? 42 : 100 + i * 7;   // universe 1 is the paper's seed
+    const ds = FW.generateDataset(seed);
+    const cv = FW.runCV(ds);
+    const rec = { seed, mape: {}, wace: {} };
+    KEYS.forEach(k => {
+      rec.mape[k] = cv.pooledEval[k].mape;
+      rec.wace[k] = FW.wace(cv.pooledEval[k].errs).waceDay;
+    });
+    rec.mapeWinner = KEYS.reduce((a, b) => rec.mape[a] <= rec.mape[b] ? a : b);
+    rec.waceWinner = KEYS.reduce((a, b) => rec.wace[a] <= rec.wace[b] ? a : b);
+    results.push(rec);
+    i++;
+    $('prog').style.width = (i / N * 100) + '%';
+    $('status').textContent = 'Universe ' + i + '/' + N + ' (seed ' + seed + ') — ' +
+      FW.MK[rec.mapeWinner].name + ' wins accuracy, ' + FW.MK[rec.waceWinner].name + ' wins consequence';
+    render(t0);
+    if (i < N) setTimeout(step, 15);
+    else {
+      btn.disabled = false;
+      $('status').textContent = 'Sweep complete — ' + N + ' universes in ' + ((performance.now() - t0) / 1000).toFixed(1) + 's.';
+    }
+  }
+  step();
+}
+
+function render(t0) {
+  const n = results.length;
+  $('t-done').textContent = n;
+  $('t-time').textContent = ((performance.now() - t0) / 1000).toFixed(1) + 's elapsed';
+
+  const tallyM = {}, tallyW = {};
+  KEYS.forEach(k => { tallyM[k] = 0; tallyW[k] = 0; });
+  let naiveBeaten = 0;
+  results.forEach(r => {
+    tallyM[r.mapeWinner]++;
+    tallyW[r.waceWinner]++;
+    if (['lr', 'rf', 'lstm'].some(k => r.mape[k] < r.mape.naive)) naiveBeaten++;
+  });
+  const topM = KEYS.reduce((a, b) => tallyM[a] >= tallyM[b] ? a : b);
+  const topW = KEYS.reduce((a, b) => tallyW[a] >= tallyW[b] ? a : b);
+  $('t-acc').textContent = FW.MK[topM].name;
+  $('t-acc-sub').textContent = 'wins ' + tallyM[topM] + ' of ' + n + ' universes';
+  $('t-wace').textContent = FW.MK[topW].name;
+  $('t-wace-sub').textContent = 'wins ' + tallyW[topW] + ' of ' + n + ' universes';
+  $('t-naive').textContent = naiveBeaten + '/' + n;
+
+  /* tally chart */
+  const dsets = [
+    { label: 'Accuracy (MAPE) wins', data: KEYS.map(k => tallyM[k]), backgroundColor: KEYS.map(k => FW.MK[k].color + 'B3'), borderColor: KEYS.map(k => FW.MK[k].color), borderWidth: 1.5, borderRadius: 4 },
+    { label: 'Consequence (WACE) wins', data: KEYS.map(k => tallyW[k]), backgroundColor: KEYS.map(k => FW.MK[k].color + '4D'), borderColor: KEYS.map(k => FW.MK[k].color), borderWidth: 1.5, borderRadius: 4 },
+  ];
+  const labels = KEYS.map(k => FW.MK[k].name);
+  if (tallyChart) { tallyChart.data.labels = labels; tallyChart.data.datasets = dsets; tallyChart.update('none'); }
+  else tallyChart = new Chart($('chart-tally'), { type: 'bar', data: { labels, datasets: dsets },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } },
+      scales: { y: { ...gridOpts, title: { display: true, text: 'universes won' }, ticks: { stepSize: 1 } }, x: { grid: { display: false } } } } });
+
+  /* MAPE lines across seeds */
+  const xlabels = results.map(r => 's' + r.seed);
+  const mdsets = KEYS.map(k => ({
+    label: FW.MK[k].name, data: results.map(r => +r.mape[k].toFixed(2)),
+    borderColor: FW.MK[k].color, backgroundColor: FW.MK[k].color,
+    borderWidth: 2, tension: 0.25, pointRadius: 3
+  }));
+  if (mapeChart) { mapeChart.data.labels = xlabels; mapeChart.data.datasets = mdsets; mapeChart.update('none'); }
+  else mapeChart = new Chart($('chart-mape'), { type: 'line', data: { labels: xlabels, datasets: mdsets },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } },
+      scales: { y: { ...gridOpts, title: { display: true, text: 'pooled out-of-sample MAPE %' } }, x: { ...gridOpts, ticks: { maxTicksLimit: 10 } } } } });
+
+  /* table */
+  $('dist-table').innerHTML = KEYS.map(k => {
+    const mapes = results.map(r => r.mape[k]);
+    const waces = results.map(r => r.wace[k]);
+    const isTop = k === topM;
+    return '<tr><td class="model-name"><span class="swatch" style="background:' + FW.MK[k].color + '"></span>' + FW.MK[k].name + '</td>' +
+      '<td' + (isTop ? ' class="best"' : '') + '>' + FW.mean(mapes).toFixed(2) + '%</td>' +
+      '<td>' + Math.min(...mapes).toFixed(2) + '–' + Math.max(...mapes).toFixed(2) + '</td>' +
+      '<td>₹' + FW.mean(waces).toFixed(0) + '</td>' +
+      '<td>' + tallyM[k] + '</td><td>' + tallyW[k] + '</td></tr>';
+  }).join('');
+
+  $('verdict').innerHTML = n < 3 ? '' :
+    (tallyM[topM] === n && tallyW[topM] === n
+      ? '<strong class="hl">' + FW.MK[topM].name + ' wins every universe on both metrics.</strong> The Stage-2 recommendation is a property of the method, not the seed.'
+      : '<strong>' + FW.MK[topM].name + '</strong> leads accuracy in ' + tallyM[topM] + '/' + n + ' universes and <strong>' + FW.MK[topW].name + '</strong> leads consequence in ' + tallyW[topW] + '/' + n + '. Where they diverge, the WACE Lab explains why — and that divergence is itself the finding.');
+}
+</script>
+</body>
+</html>

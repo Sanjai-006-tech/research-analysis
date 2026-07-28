@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deployment Simulator — FoodWaste AI</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<nav class="site-nav">
+  <a class="brand" href="index.html">FoodWaste <em>AI</em> · Research Suite</a>
+  <div class="links">
+    <a href="index.html" data-page="home">Home</a>
+    <a href="analysis.html" data-page="lab">Analysis Lab</a>
+    <a href="wace-lab.html" data-page="wace">WACE Lab</a>
+    <a href="robustness.html" data-page="robust">Robustness</a>
+    <a href="deploy-sim.html" data-page="deploy">Deployment Sim</a>
+  </div>
+  <span class="nav-status" id="nav-status">…</span>
+</nav>
+
+<main class="page">
+  <div class="page-header">
+    <h1>Deployment <em>Simulator</em></h1>
+    <p>Watch a model actually run a kitchen, one day at a time. Models were trained only on days 1–275; every simulated day (276 onward) is genuinely unseen. Your chosen strategy preps <em>forecast × buffer</em> each morning; reality arrives each evening; waste and unmet demand accumulate. The traditional rule (last-7-day mean × 1.15) runs alongside as the incumbent to beat.</p>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <div class="card-title">Deployment Configuration</div>
+      <div class="control-group"><div class="control-label">AI strategy</div>
+        <select id="c-model">
+          <option value="rf" selected>Random Forest (Stage-2 winner)</option>
+          <option value="lr">Linear Regression</option>
+          <option value="lstm">LSTM-Inspired</option>
+          <option value="naive">Naive (lag-7)</option>
+        </select>
+      </div>
+      <div class="control-group"><div class="control-label">Prep buffer over forecast <span class="control-value" id="v-buf">+5%</span></div><input type="range" min="0" max="30" step="1" value="5" id="c-buf"></div>
+      <div class="control-group"><div class="control-label">Deployment length (days) <span class="control-value" id="v-days">60</span></div><input type="range" min="14" max="90" step="1" value="60" id="c-days"></div>
+      <div class="control-group"><div class="control-label">Playback speed <span class="control-value" id="v-speed">12 days/s</span></div><input type="range" min="2" max="40" step="1" value="12" id="c-speed"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="b-play" onclick="playPause()">▶ Deploy</button>
+        <button class="btn btn-outline" onclick="resetSim()">Reset</button>
+        <button class="btn btn-outline" onclick="finishSim()">Skip to end</button>
+      </div>
+      <div class="note">The buffer slider is the real managerial dial: bigger buffer = less unmet demand but more waste. Find your kitchen's sweet spot, then check the ₹ ledger.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Day <span id="d-day" style="color:var(--accent)">0</span> / <span id="d-total">60</span> — Cumulative Waste Race (kg)</div>
+      <div class="chart-box"><canvas id="chart-race" height="235"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-4" style="margin-bottom:20px">
+    <div class="stat-tile"><div class="stat-label">Waste — Your Strategy</div><div class="stat-value accent" id="k-waste">0.0</div><div class="stat-sub">kg cumulative</div></div>
+    <div class="stat-tile danger"><div class="stat-label">Waste — Traditional Rule</div><div class="stat-value danger" id="k-trad">0.0</div><div class="stat-sub">kg cumulative</div></div>
+    <div class="stat-tile warn"><div class="stat-label">Unmet Demand</div><div class="stat-value warn" id="k-unmet">0</div><div class="stat-sub" id="k-unmet-sub">servings (yours vs <span id="k-unmet-trad">0</span> traditional)</div></div>
+    <div class="stat-tile"><div class="stat-label">Net Savings So Far</div><div class="stat-value accent" id="k-save">₹0</div><div class="stat-sub" id="k-save-sub">food ₹ saved − stockout cost vs traditional</div></div>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:20px">
+    <div class="stat-tile neutral"><div class="stat-label">CO₂e Avoided</div><div class="stat-value" id="k-co2">0.0</div><div class="stat-sub">kg, at 2.5 kg CO₂e per kg food</div></div>
+    <div class="stat-tile neutral"><div class="stat-label">Water Saved</div><div class="stat-value" id="k-water">0</div><div class="stat-sub">litres embedded (1,000 L/kg)</div></div>
+    <div class="stat-tile neutral"><div class="stat-label">Waste Reduction</div><div class="stat-value" id="k-pct">—</div><div class="stat-sub">vs traditional rule, so far</div></div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <div class="card-title">Today's Decision (updates as the sim runs)</div>
+      <div class="narrative" id="today" style="font-size:14px;line-height:2">Press <strong>Deploy</strong> to start the kitchen.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Buffer Trade-off — run several buffers, compare end states</div>
+      <div style="overflow-x:auto"><table class="data-table"><thead><tr><th>Run</th><th>Strategy</th><th>Buffer</th><th>Days</th><th>Waste kg</th><th>Unmet</th><th>Net ₹ vs trad</th></tr></thead><tbody id="runs-table"><tr><td colspan="7" style="text-align:center;color:var(--text3)">completed runs appear here</td></tr></tbody></table></div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="engine.js"></script>
+<script>
+'use strict';
+FW.initNav('deploy');
+Chart.defaults.color = '#8fa896';
+Chart.defaults.borderColor = '#1e2e21';
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size = 11;
+const $ = id => document.getElementById(id);
+const gridOpts = { grid: { color: '#1e2e21' } };
+const FOOD = 120, UNDER = 30, KGPS = 0.18, CO2 = 2.5, WATER = 1000;
+const START = 276;   // first fully unseen day (models trained on 1–275)
+
+/* one-time training */
+const ds = FW.generateDataset(42);
+const models = FW.trainSet(ds.slice(0, 275), 77);
+
+let timer = null, day = 0, cfg = null, S = null, chart = null, runCount = 0;
+
+function readCfg() {
+  return {
+    model: $('c-model').value,
+    buffer: 1 + (+$('c-buf').value) / 100,
+    days: +$('c-days').value,
+    speed: +$('c-speed').value,
+  };
+}
+['c-buf', 'c-days', 'c-speed'].forEach(id => {
+  $(id).addEventListener('input', () => {
+    $('v-buf').textContent = '+' + $('c-buf').value + '%';
+    $('v-days').textContent = $('c-days').value;
+    $('v-speed').textContent = $('c-speed').value + ' days/s';
+  });
+});
+
+function freshState() {
+  cfg = readCfg();
+  day = 0;
+  S = { mine: { waste: 0, unmet: 0, cum: [] }, trad: { waste: 0, unmet: 0, cum: [] }, labels: [] };
+  $('d-total').textContent = cfg.days;
+  updateKPIs();
+  drawChart();
+}
+
+function stepDay() {
+  if (day >= cfg.days) { stop(); recordRun(); return; }
+  const t = START + day;
+  const d = ds[t];
+  /* my strategy */
+  const forecast = FW.predictOne(cfg.model, models, d);
+  const prep = forecast * cfg.buffer;
+  const w = Math.max(0, prep - d.demand) * KGPS;
+  const u = Math.max(0, d.demand - prep);
+  S.mine.waste += w; S.mine.unmet += u; S.mine.cum.push(+S.mine.waste.toFixed(1));
+  /* traditional */
+  const prev7 = ds.slice(t - 7, t).map(x => x.demand);
+  const tPrep = FW.mean(prev7) * 1.15;
+  const tw = Math.max(0, tPrep - d.demand) * KGPS;
+  const tu = Math.max(0, d.demand - tPrep);
+  S.trad.waste += tw; S.trad.unmet += tu; S.trad.cum.push(+S.trad.waste.toFixed(1));
+  S.labels.push('D' + (day + 1));
+
+  $('today').innerHTML =
+    '<strong>Day ' + (day + 1) + '</strong> (dataset day ' + (t + 1) + ', ' + ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][d.dow] + (d.holiday ? ', <span style="color:var(--warn)">holiday</span>' : '') + ', weather ' + d.weather + '/10)<br>' +
+    'AI forecast: <strong>' + Math.round(forecast) + '</strong> → prepped <strong>' + Math.round(prep) + '</strong> servings · actual demand <strong>' + d.demand + '</strong><br>' +
+    (prep >= d.demand
+      ? 'Surplus ' + Math.round(prep - d.demand) + ' servings → <span style="color:var(--danger)">' + w.toFixed(1) + ' kg waste</span>'
+      : '<span style="color:var(--warn)">Stockout: ' + Math.round(u) + ' servings unmet</span>') +
+    ' · traditional rule prepped ' + Math.round(tPrep) + ' (waste ' + tw.toFixed(1) + ' kg)';
+
+  day++;
+  $('d-day').textContent = day;
+  updateKPIs();
+  drawChart();
+}
+
+function updateKPIs() {
+  $('k-waste').textContent = S.mine.waste.toFixed(1);
+  $('k-trad').textContent = S.trad.waste.toFixed(1);
+  $('k-unmet').textContent = Math.round(S.mine.unmet);
+  $('k-unmet-trad').textContent = Math.round(S.trad.unmet);
+  const foodSaved = (S.trad.waste - S.mine.waste) * FOOD;
+  const stockoutCost = (S.mine.unmet - S.trad.unmet) * UNDER;
+  const net = foodSaved - stockoutCost;
+  $('k-save').textContent = (net < 0 ? '−₹' : '₹') + Math.abs(Math.round(net)).toLocaleString();
+  $('k-save').style.color = net >= 0 ? 'var(--accent)' : 'var(--danger)';
+  $('k-co2').textContent = Math.max(0, (S.trad.waste - S.mine.waste) * CO2).toFixed(1);
+  $('k-water').textContent = Math.max(0, Math.round((S.trad.waste - S.mine.waste) * WATER)).toLocaleString();
+  $('k-pct').textContent = S.trad.waste > 0 ? ((1 - S.mine.waste / S.trad.waste) * 100).toFixed(1) + '%' : '—';
+}
+
+function drawChart() {
+  const mName = FW.MK[cfg.model].name + ' (+' + Math.round((cfg.buffer - 1) * 100) + '%)';
+  const dsets = [
+    { label: mName, data: S.mine.cum, borderColor: FW.MK[cfg.model].color, backgroundColor: FW.MK[cfg.model].color + '22', borderWidth: 2.5, tension: 0.25, pointRadius: 0, fill: true },
+    { label: 'Traditional rule (+15%)', data: S.trad.cum, borderColor: FW.TRAD_COLOR, backgroundColor: FW.TRAD_COLOR, borderWidth: 2, borderDash: [6, 3], tension: 0.25, pointRadius: 0 },
+  ];
+  if (chart) { chart.data.labels = S.labels; chart.data.datasets = dsets; chart.update('none'); }
+  else chart = new Chart($('chart-race'), { type: 'line', data: { labels: S.labels, datasets: dsets },
+    options: { responsive: true, animation: false, plugins: { legend: { position: 'bottom' } },
+      scales: { y: { ...gridOpts, title: { display: true, text: 'cumulative waste (kg)' } }, x: { ...gridOpts, ticks: { maxTicksLimit: 10 } } } } });
+}
+
+function playPause() {
+  if (timer) { stop(); return; }
+  if (!S || day >= (cfg ? cfg.days : 0)) freshState();
+  cfg.speed = +$('c-speed').value;
+  $('b-play').textContent = '⏸ Pause';
+  timer = setInterval(stepDay, 1000 / cfg.speed);
+}
+function stop() {
+  if (timer) clearInterval(timer);
+  timer = null;
+  $('b-play').textContent = '▶ Deploy';
+}
+function resetSim() { stop(); freshState(); $('today').innerHTML = 'Press <strong>Deploy</strong> to start the kitchen.'; }
+function finishSim() {
+  if (!S || day >= (cfg ? cfg.days : 0)) freshState();
+  stop();
+  while (day < cfg.days) stepDay();
+}
+function recordRun() {
+  runCount++;
+  const net = (S.trad.waste - S.mine.waste) * FOOD - (S.mine.unmet - S.trad.unmet) * UNDER;
+  const tb = $('runs-table');
+  if (runCount === 1) tb.innerHTML = '';
+  tb.innerHTML += '<tr><td>#' + runCount + '</td>' +
+    '<td class="model-name"><span class="swatch" style="background:' + FW.MK[cfg.model].color + '"></span>' + FW.MK[cfg.model].name + '</td>' +
+    '<td>+' + Math.round((cfg.buffer - 1) * 100) + '%</td><td>' + cfg.days + '</td>' +
+    '<td>' + S.mine.waste.toFixed(1) + '</td><td>' + Math.round(S.mine.unmet) + '</td>' +
+    '<td style="color:' + (net >= 0 ? 'var(--accent)' : 'var(--danger)') + '">' + (net < 0 ? '−' : '') + '₹' + Math.abs(Math.round(net)).toLocaleString() + '</td></tr>';
+}
+
+freshState();
+</script>
+</body>
+</html>

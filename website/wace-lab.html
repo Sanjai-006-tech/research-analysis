@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WACE Sensitivity Lab — FoodWaste AI</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<nav class="site-nav">
+  <a class="brand" href="index.html">FoodWaste <em>AI</em> · Research Suite</a>
+  <div class="links">
+    <a href="index.html" data-page="home">Home</a>
+    <a href="analysis.html" data-page="lab">Analysis Lab</a>
+    <a href="wace-lab.html" data-page="wace">WACE Lab</a>
+    <a href="robustness.html" data-page="robust">Robustness</a>
+    <a href="deploy-sim.html" data-page="deploy">Deployment Sim</a>
+  </div>
+  <span class="nav-status" id="nav-status">…</span>
+</nav>
+
+<main class="page">
+  <div class="page-header">
+    <h1>WACE <em>Sensitivity Lab</em></h1>
+    <p>WACE prices every forecast error by its real-world consequence. But real-world prices vary — so a serious metric must show how its conclusions move when the prices do. Drag the constants; everything re-ranks live against the 145 out-of-sample errors from walk-forward cross-validation (models trained in your browser when this page loaded).</p>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="eq-block">WACE = (1/n) Σ [ over-error × kg/serving × (food ₹/kg + CO₂e·price + disposal) &nbsp;+&nbsp; under-error × stockout ₹/serving ]</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <div class="card-title">Real-World Cost Constants — drag to your institution's reality</div>
+      <div class="control-group"><div class="control-label">Food cost (₹/kg) <span class="control-value" id="v-food">120</span></div><input type="range" min="40" max="400" step="5" value="120" id="s-food" oninput="recompute()"></div>
+      <div class="control-group"><div class="control-label">Carbon price (₹/kg CO₂e) <span class="control-value" id="v-co2">6</span></div><input type="range" min="0" max="60" step="1" value="6" id="s-co2" oninput="recompute()"></div>
+      <div class="control-group"><div class="control-label">Disposal cost (₹/kg) <span class="control-value" id="v-disp">5</span></div><input type="range" min="0" max="30" step="1" value="5" id="s-disp" oninput="recompute()"></div>
+      <div class="control-group"><div class="control-label">Surplus per over-served portion (kg) <span class="control-value" id="v-kg">0.18</span></div><input type="range" min="8" max="35" step="1" value="18" id="s-kg" oninput="recompute()"></div>
+      <div class="control-group"><div class="control-label">Stockout penalty (₹/serving) <span class="control-value" id="v-under">30</span></div><input type="range" min="0" max="200" step="5" value="30" id="s-under" oninput="recompute()"></div>
+      <button class="btn btn-outline" onclick="resetSliders()">Reset to paper defaults</button>
+      <div class="note">Defaults are the declared METHODOLOGY.md constants: ₹120/kg food, ₹6/kg CO₂e (2.5 kg CO₂e per kg food), ₹5/kg disposal, 0.18 kg/serving, ₹30/serving stockout.</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Live Ranking — WACE ₹/day under YOUR constants</div>
+      <div class="chart-box"><canvas id="chart-rank" height="220"></canvas></div>
+      <div class="narrative" id="rank-text" style="margin-top:12px">…</div>
+    </div>
+  </div>
+
+  <div class="grid-4" style="margin-bottom:20px">
+    <div class="stat-tile"><div class="stat-label">Consequence Winner</div><div class="stat-value accent" id="t-winner">…</div><div class="stat-sub" id="t-winner-sub">under current constants</div></div>
+    <div class="stat-tile"><div class="stat-label">Accuracy Winner (fixed)</div><div class="stat-value" id="t-acc">…</div><div class="stat-sub" id="t-acc-sub">by MAPE — does not depend on prices</div></div>
+    <div class="stat-tile warn"><div class="stat-label">Ranking Flip?</div><div class="stat-value" id="t-flip">…</div><div class="stat-sub">consequence winner ≠ accuracy winner?</div></div>
+    <div class="stat-tile neutral"><div class="stat-label">AI vs Naive (these prices)</div><div class="stat-value accent" id="t-justify">…</div><div class="stat-sub">₹/year error-cost saved by best model</div></div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="card">
+      <div class="card-title">Flip-Point Solver — sweep the stockout penalty ₹0 → ₹200</div>
+      <div class="chart-box"><canvas id="chart-flip" height="230"></canvas></div>
+      <div class="narrative" id="flip-text" style="margin-top:12px">…</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Tornado Sensitivity — which constant moves the verdict most? (±50% each)</div>
+      <div class="chart-box"><canvas id="chart-tornado" height="230"></canvas></div>
+      <div class="note">Bars show how much the WACE gap between the top two models changes when each constant alone moves ±50%. Long bars = the verdict is sensitive to that assumption; short bars = robust. This is the chart reviewers ask for and rarely get.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Why this matters</div>
+    <div class="narrative">
+      A hospital kitchen (high stockout penalty — patients must eat) and a university canteen (low stockout penalty — students walk to the next stall) should <strong>not deploy the same model</strong>, even with identical data. MAPE cannot express that; WACE makes it a slider. The flip-point solver turns "it depends" into a number: the exact stockout price at which the recommended model changes. To our knowledge no existing food-waste forecasting study offers consequence-elastic model selection.
+    </div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="engine.js"></script>
+<script>
+'use strict';
+FW.initNav('wace');
+Chart.defaults.color = '#8fa896';
+Chart.defaults.borderColor = '#1e2e21';
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size = 11;
+const $ = id => document.getElementById(id);
+const KEYS = ['lr', 'rf', 'lstm', 'naive'];
+const gridOpts = { grid: { color: '#1e2e21' } };
+
+/* one-time: dataset + CV (the expensive part), cached */
+const ds = FW.generateDataset(42);
+const cv = FW.runCV(ds);
+const ERRS = {}; KEYS.forEach(k => { ERRS[k] = cv.pooledEval[k].errs; });
+const accWinner = KEYS.reduce((a, b) => cv.pooledEval[a].mape <= cv.pooledEval[b].mape ? a : b);
+$('t-acc').textContent = FW.MK[accWinner].name;
+$('t-acc-sub').textContent = 'MAPE ' + cv.pooledEval[accWinner].mape.toFixed(2) + '% — price-independent';
+
+let rankChart = null, flipChart = null, tornadoChart = null;
+
+function params() {
+  return {
+    foodCost: +$('s-food').value,
+    co2Price: +$('s-co2').value,
+    disposal: +$('s-disp').value,
+    kgPerServing: +$('s-kg').value / 100,
+    underCost: +$('s-under').value,
+  };
+}
+
+function waceAll(P) {
+  const out = {};
+  KEYS.forEach(k => { out[k] = FW.wace(ERRS[k], P).waceDay; });
+  return out;
+}
+
+function recompute() {
+  const P = params();
+  $('v-food').textContent = P.foodCost;
+  $('v-co2').textContent = P.co2Price;
+  $('v-disp').textContent = P.disposal;
+  $('v-kg').textContent = P.kgPerServing.toFixed(2);
+  $('v-under').textContent = P.underCost;
+
+  const w = waceAll(P);
+  const order = [...KEYS].sort((a, b) => w[a] - w[b]);
+  const winner = order[0];
+
+  /* ranking bar */
+  const labels = order.map(k => FW.MK[k].name);
+  const data = order.map(k => +w[k].toFixed(1));
+  const colors = order.map(k => FW.MK[k].color);
+  if (rankChart) {
+    rankChart.data.labels = labels;
+    rankChart.data.datasets[0].data = data;
+    rankChart.data.datasets[0].backgroundColor = colors.map(c => c + 'B3');
+    rankChart.data.datasets[0].borderColor = colors;
+    rankChart.update('none');
+  } else {
+    rankChart = new Chart($('chart-rank'), { type: 'bar', data: {
+      labels, datasets: [{ label: 'WACE ₹/day', data, backgroundColor: colors.map(c => c + 'B3'), borderColor: colors, borderWidth: 1.5, borderRadius: 4 }]
+    }, options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } },
+      scales: { x: { ...gridOpts, title: { display: true, text: '₹ / day (lower is better)' } }, y: { grid: { display: false } } } } });
+  }
+
+  $('t-winner').textContent = FW.MK[winner].name;
+  $('t-winner-sub').textContent = '₹' + w[winner].toFixed(1) + '/day error cost';
+  const flip = winner !== accWinner;
+  $('t-flip').innerHTML = flip ? '<span style="color:var(--warn)">YES</span>' : '<span style="color:var(--accent)">no</span>';
+  $('t-justify').textContent = '₹' + Math.round(Math.max(0, (w.naive - w[winner])) * 365).toLocaleString();
+  $('rank-text').innerHTML = flip
+    ? 'Under these prices, <strong>' + FW.MK[winner].name + '</strong> is the right deployment even though <strong>' + FW.MK[accWinner].name + '</strong> is more accurate. This is the flip — the paper\'s core claim, live.'
+    : '<strong>' + FW.MK[winner].name + '</strong> currently wins on both accuracy and consequence. Push the stockout penalty or food price to find the regime where that stops being true.';
+
+  drawFlipSweep(P);
+  drawTornado(P);
+}
+
+function drawFlipSweep(P) {
+  const xs = [], series = { lr: [], rf: [], naive: [] };
+  let flipAt = null, prevWinner = null;
+  for (let uc = 0; uc <= 200; uc += 5) {
+    const w = waceAll(Object.assign({}, P, { underCost: uc }));
+    xs.push(uc);
+    ['lr', 'rf', 'naive'].forEach(k => series[k].push(+w[k].toFixed(1)));
+    const winner = KEYS.reduce((a, b) => w[a] <= w[b] ? a : b);
+    if (prevWinner && winner !== prevWinner && flipAt === null) flipAt = uc;
+    prevWinner = winner;
+  }
+  const dsets = ['lr', 'rf', 'naive'].map(k => ({
+    label: FW.MK[k].name, data: series[k], borderColor: FW.MK[k].color,
+    backgroundColor: FW.MK[k].color, borderWidth: 2, tension: 0.25, pointRadius: 0
+  }));
+  if (flipChart) { flipChart.data.labels = xs; flipChart.data.datasets = dsets; flipChart.update('none'); }
+  else {
+    flipChart = new Chart($('chart-flip'), { type: 'line', data: { labels: xs, datasets: dsets },
+      options: { responsive: true, plugins: { legend: { position: 'bottom' } },
+        scales: { x: { ...gridOpts, title: { display: true, text: 'stockout penalty ₹/serving' }, ticks: { maxTicksLimit: 9 } },
+                  y: { ...gridOpts, title: { display: true, text: 'WACE ₹/day' } } } } });
+  }
+  $('flip-text').innerHTML = flipAt !== null
+    ? 'Holding your other constants fixed, the consequence winner <strong>changes at a stockout penalty of ≈ ₹' + flipAt + '/serving</strong>. Below that price one model is right; above it, another. A hospital and a food court sit on opposite sides of this line.'
+    : 'Across ₹0–200/serving with your other constants, <strong>the winner never changes</strong> — the current recommendation is robust to the stockout assumption. (LSTM omitted from the plot; its WACE is off-scale.)';
+}
+
+function drawTornado(P) {
+  const base = waceAll(P);
+  const order = [...KEYS].sort((a, b) => base[a] - base[b]);
+  const gapOf = w => w[order[1]] - w[order[0]];
+  const baseGap = gapOf(base);
+  const factors = [
+    ['Stockout penalty', 'underCost'],
+    ['Food cost', 'foodCost'],
+    ['Surplus kg/serving', 'kgPerServing'],
+    ['Carbon price', 'co2Price'],
+    ['Disposal cost', 'disposal'],
+  ];
+  const lows = [], highs = [];
+  factors.forEach(([_, key]) => {
+    const lo = gapOf(waceAll(Object.assign({}, P, { [key]: P[key] * 0.5 })));
+    const hi = gapOf(waceAll(Object.assign({}, P, { [key]: P[key] * 1.5 })));
+    lows.push(+(lo - baseGap).toFixed(1));
+    highs.push(+(hi - baseGap).toFixed(1));
+  });
+  const dsets = [
+    { label: '−50%', data: lows, backgroundColor: 'rgba(144,133,233,0.5)', borderColor: '#9085e9', borderWidth: 1.5, borderRadius: 3 },
+    { label: '+50%', data: highs, backgroundColor: 'rgba(61,220,104,0.4)', borderColor: '#3ddc68', borderWidth: 1.5, borderRadius: 3 },
+  ];
+  const labels = factors.map(f => f[0]);
+  if (tornadoChart) { tornadoChart.data.labels = labels; tornadoChart.data.datasets = dsets; tornadoChart.update('none'); }
+  else {
+    tornadoChart = new Chart($('chart-tornado'), { type: 'bar', data: { labels, datasets: dsets },
+      options: { indexAxis: 'y', responsive: true, plugins: { legend: { position: 'bottom' } },
+        scales: { x: { ...gridOpts, title: { display: true, text: 'change in #1-vs-#2 WACE gap (₹/day)' } }, y: { grid: { display: false } } } } });
+  }
+}
+
+function resetSliders() {
+  $('s-food').value = 120; $('s-co2').value = 6; $('s-disp').value = 5;
+  $('s-kg').value = 18; $('s-under').value = 30;
+  recompute();
+}
+
+recompute();
+</script>
+</body>
+</html>
